@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Callable
 
 from .benchmark_cases import BenchmarkCase, case_hash, case_request
-from .judges.base import CompletionBudgetExhausted, CompletionCheckpointFailed, Judge
+from .judges.base import CompletionBudgetExhausted, CompletionCheckpointFailed, Judge, OpinionSchemaError
 from .judges.compatible import OLLAMA_URL, OPENROUTER_URL
 from .panel import Panel
 from .panel_config import build_panel
@@ -97,13 +97,41 @@ def maximum_attempts(cases: list[BenchmarkCase], candidates: list[Candidate]) ->
     return sum(2 * (judge.retries + 1) for _, _, judge in _jobs(cases, candidates))
 
 
+# Fixed phrases raised by AgentJury's own judges, mapped to short reasons.
+# Only these reasons (or "other") are ever recorded; the exception text itself
+# is not, because it could echo case text, model output or credentials.
+_ERROR_REASONS: tuple[tuple[str, str], ...] = (
+    ("evidence failed validation", "evidence invalid"),
+    ("unreadable JSON", "unreadable JSON"),
+    ("opinion schema invalid", "schema invalid"),
+    ("model mismatch", "model mismatch"),
+    ("incomplete chat message", "incomplete reply"),
+    ("invalid chat completion", "invalid response"),
+    ("invalid response", "invalid response"),
+    ("timed out", "timeout"),
+    (": TimeoutError", "timeout"),
+)
+
+
+def _error_reason(exc: Exception) -> str:
+    if isinstance(exc, OpinionSchemaError):
+        return "schema invalid"
+    if isinstance(exc, TimeoutError):
+        return "timeout"
+    message = str(exc)
+    for phrase, reason in _ERROR_REASONS:
+        if phrase in message:
+            return reason
+    return "other"
+
+
 def _safe_error(exc: Exception) -> str:
     status = getattr(exc, "status_code", None)
     if not isinstance(status, int):
         match = re.search(r"\bHTTP ([1-5][0-9]{2})\b", str(exc))
         status = int(match.group(1)) if match else None
     suffix = f" HTTP {status}" if isinstance(status, int) else ""
-    return f"{type(exc).__name__}{suffix}"
+    return f"{type(exc).__name__}{suffix} ({_error_reason(exc)})"
 
 
 def _redact_review(review: Review, case: BenchmarkCase) -> dict:

@@ -74,7 +74,7 @@ def test_invalid_evidence_is_sanitized_and_consumes_only_initial_call(tmp_path):
     report = run([case], "pack", [_candidate([judge])], report_path=tmp_path / "report.json")
     saved = report["jobs"][job_key(case, judge)]
     assert "review" not in saved
-    assert saved["error"] == "ValueError"
+    assert saved["error"] == "ValueError (evidence invalid)"
     assert report["calls_total"] == 1
     assert "secret-" not in json.dumps(report)
 
@@ -147,7 +147,7 @@ def test_retry_errors_keeps_unattempted_error_when_budget_ends(tmp_path):
     resumed = run([case], "pack", [candidate], report_path=path,
                   resume=True, retry_errors=True, max_calls=1)
     assert "review" in resumed["jobs"][job_key(case, first)]
-    assert resumed["jobs"][job_key(case, second)]["error"] == "RuntimeError"
+    assert resumed["jobs"][job_key(case, second)]["error"] == "RuntimeError (other)"
     assert resumed["calls_total"] == 3
     assert second.calls == 1
 
@@ -197,7 +197,7 @@ def test_default_endpoint_url_is_redacted_from_model_reason(tmp_path):
 def test_sanitized_compatible_error_preserves_http_status(tmp_path):
     judge = StubJudge(replies=[RuntimeError("openrouter model x: RateLimitError, HTTP 429") for _ in range(2)])
     result = run([_case()], "pack", [_candidate([judge])], report_path=tmp_path / "x.json")
-    assert result["jobs"][job_key(_case(), judge)]["error"] == "RuntimeError HTTP 429"
+    assert result["jobs"][job_key(_case(), judge)]["error"] == "RuntimeError HTTP 429 (other)"
 
 
 def test_duplicate_panel_specs_are_rejected_before_calls(monkeypatch):
