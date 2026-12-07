@@ -1,10 +1,12 @@
 # Migration to the 0.5 public alpha series
 
-Version 0.5.2 is the current release on [PyPI](https://pypi.org/project/agentjury/);
+Version 0.5.3 is the current release on [PyPI](https://pypi.org/project/agentjury/);
 0.5.0 introduced schema/review policy 0.7 and the restored preset safeguard, and
 0.5.1 adds code-change review and adjudication tooling (see the
-[0.5.1 section](#051-code-change-review-and-adjudication-tooling)), and 0.5.2
-reads a project's `.env` file when installed as a package. The old
+[0.5.1 section](#051-code-change-review-and-adjudication-tooling)), 0.5.2
+reads a project's `.env` file when installed as a package, and 0.5.3 stops
+discarding correct blocking reviews whose rule citation quoted the full
+reviewer rule or the reviewer's role. The old
 temporary Git pin `3023b96cadf7056076beb94e6dbbd9e3395858a8` reported historical
 version 0.4.4; the older PyPI 0.4.4 package lacks these changes.
 
@@ -13,20 +15,20 @@ version 0.4.4; the older PyPI 0.4.4 package lacks these changes.
 For a fresh environment, install:
 
 ```bash
-python -m pip install "agentjury[all]>=0.5.2,<0.6"
+python -m pip install "agentjury[all]>=0.5.3,<0.6"
 ```
 
-An existing Git/editable package reporting 0.5.2 can already satisfy this
+An existing Git/editable package reporting 0.5.3 can already satisfy this
 requirement without being replaced. To switch explicitly to the released wheel,
 reinstall only AgentJury, then ensure dependencies and SDKs are present:
 
 ```bash
-python -m pip install --force-reinstall --no-deps --index-url https://pypi.org/simple "agentjury==0.5.2"
-python -m pip install "agentjury[all]>=0.5.2,<0.6"
+python -m pip install --force-reinstall --no-deps --index-url https://pypi.org/simple "agentjury==0.5.3"
+python -m pip install "agentjury[all]>=0.5.3,<0.6"
 python -m pip check
 ```
 
-With `uv`, use `uv pip install --reinstall-package agentjury --python <target-python> "agentjury[all]>=0.5.2,<0.6"`.
+With `uv`, use `uv pip install --reinstall-package agentjury --python <target-python> "agentjury[all]>=0.5.3,<0.6"`.
 For Hermes, `<target-python>` is Hermes's interpreter, not an unrelated system
 Python. Restart Hermes after upgrading an already-loaded package.
 
@@ -36,7 +38,7 @@ Verify with that same interpreter:
 python -c "import agentjury, importlib.metadata as m; print(m.version('agentjury'), agentjury.__version__, agentjury.SCHEMA_VERSION); print(agentjury.__file__); print(m.distribution('agentjury').read_text('direct_url.json'))"
 ```
 
-For the exact 0.5.2 reinstall, expect `0.5.2 0.5.2 0.7`, an import path inside
+For the exact 0.5.3 reinstall, expect `0.5.3 0.5.3 0.7`, an import path inside
 the intended environment, and `None` for `direct_url.json`. Index-installed
 packages normally have no direct URL metadata; VCS/editable installs record their
 source there. Absence alone does not authenticate a package: use the explicit

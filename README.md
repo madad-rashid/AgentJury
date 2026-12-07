@@ -35,13 +35,13 @@ Open an issue at <https://github.com/madad-rashid/AgentJury/issues>. Please do n
 
 ## Quick start
 
-Version 0.5.2 is the current release on [PyPI](https://pypi.org/project/agentjury/),
+Version 0.5.3 is the current release on [PyPI](https://pypi.org/project/agentjury/),
 with native providers, benchmarking, schema/review policy 0.7, the provider
 safeguards, previewed code-change reviews and the adjudication tooling. Install
 the public alpha:
 
 ```bash
-python -m pip install "agentjury[all]>=0.5.2,<0.6"
+python -m pip install "agentjury[all]>=0.5.3,<0.6"
 ```
 
 Native-only applications can omit `[all]`. Existing Git or editable installations
