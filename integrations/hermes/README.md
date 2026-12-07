@@ -24,14 +24,14 @@ The home directory is the one containing Hermes's `config.yaml` and `.env`
 (on Windows often `%LOCALAPPDATA%\hermes`, on Linux/macOS usually `~/.hermes`).
 
 1. Install published AgentJury and the judge SDKs into Hermes's Python:
-   `<hermes-python> -m pip install --upgrade "agentjury[all]>=0.5.1,<0.6"`.
+   `<hermes-python> -m pip install --upgrade "agentjury[all]>=0.5.2,<0.6"`.
    If the venv was made by `uv`, use
-   `uv pip install --upgrade --python <hermes-python> "agentjury[all]>=0.5.1,<0.6"`.
+   `uv pip install --upgrade --python <hermes-python> "agentjury[all]>=0.5.2,<0.6"`.
    When switching an existing Git/editable installation to PyPI, reinstall only
-   AgentJury explicitly: `uv pip install --reinstall-package agentjury --python <hermes-python> "agentjury[all]>=0.5.1,<0.6"`,
-   or `<hermes-python> -m pip install --force-reinstall --no-deps --index-url https://pypi.org/simple "agentjury==0.5.1"`
+   AgentJury explicitly: `uv pip install --reinstall-package agentjury --python <hermes-python> "agentjury[all]>=0.5.2,<0.6"`,
+   or `<hermes-python> -m pip install --force-reinstall --no-deps --index-url https://pypi.org/simple "agentjury==0.5.2"`
    followed by the install command above for SDK/dependency requirements.
-   Verify version `0.5.1`, schema `0.7`, import location and provenance using the
+   Verify version `0.5.2`, schema `0.7`, import location and provenance using the
    [migration checks](../../docs/MIGRATION.md), then run `<hermes-python> -m pip check`.
    Restart Hermes after replacing a package already loaded by its process.
 2. Separately link or copy `integrations/hermes` from the updated `main` checkout
@@ -48,7 +48,7 @@ The home directory is the one containing Hermes's `config.yaml` and `.env`
 ## Configure
 
 This integration requires schema 0.7 and published AgentJury `>=0.5.0,<0.6`;
-0.5.1 is the current release. The manifest also installs vendor SDKs for the
+0.5.2 is the current release. The manifest also installs vendor SDKs for the
 default panel. PyPI 0.5.0 and later include the preset safeguard; older PyPI
 0.4.4 lacks the matching coverage fields.
 Native-only core routes do not themselves require either SDK.
