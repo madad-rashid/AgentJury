@@ -22,9 +22,9 @@ blocking rules, and the same human adjudication.
    Code uses. A tool installer keeps it isolated from your project:
 
    ```bash
-   uv tool install "agentjury[all]>=0.5.2,<0.6"
+   uv tool install "agentjury[all]>=0.5.3,<0.6"
    # or
-   pipx install "agentjury>=0.5.2,<0.6"
+   pipx install "agentjury>=0.5.3,<0.6"
    pipx inject agentjury openai anthropic
    ```
 
