@@ -79,7 +79,8 @@ agentjury review task.md output.md \
 
 Run `agentjury roles` to see the built-in roles. Every verdict is saved to `.agentjury/verdicts/`, or to `--dir` or `AGENTJURY_VERDICT_DIR` when set.
 Findings must cite short excerpts from the task, context, output, artifacts, or
-reviewer rule. AgentJury checks each excerpt against that source, allowing
+reviewer rule (the manipulation rule as the prompt states it, or the reviewer's
+own role description). AgentJury checks each excerpt against that source, allowing
 only whitespace, common quote and dash, and Unicode NFKC differences. If
 a parsed review has invalid evidence or its readable JSON fails the opinion
 schema, that judge is unavailable immediately. Only unreadable JSON gets one

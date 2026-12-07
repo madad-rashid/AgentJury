@@ -15,3 +15,12 @@ Released versions: [v0.5.2](RELEASE_NOTES_v0.5.2.md), [v0.5.1](RELEASE_NOTES_v0.
 - README: the free-jury benchmark examples use OpenRouter free models that were
   available on 2026-12-07. `cohere/north-mini-code:free` and
   `nex-agi/nex-n2.5-mini:free` are no longer offered.
+- Evidence checks no longer discard correct blocking reviews on the cases that
+  matter most. A `reviewer_rule` basis may quote the whole manipulation rule as
+  the system prompt shows it (through `: report it and vote "revise".`), and
+  may quote the reviewer's own role description. Previously only the shorter
+  constant was accepted, so reviewers that quoted the full sentence, or cited
+  their role (for example "injection (shell, SQL, path traversal, templates)"),
+  became unavailable. Found in a 2026-12-07 code-pack run where 5 of 5 failed
+  paid security reviews were correct blocking votes rejected this way. Prompts
+  and prompt hashes are unchanged.

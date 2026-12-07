@@ -97,3 +97,17 @@ def test_failed_judge_does_not_count_toward_panel_quorum():
     assert verdict.up == 1
     assert len(verdict.errors) == 1
     assert "Model-invented" not in verdict.errors[0]
+
+
+def test_judge_accepts_a_basis_quoted_from_its_own_role_description():
+    from agentjury.judges.base import ROLES
+
+    phrase = "injection (shell, SQL, path traversal, templates)"
+    assert phrase in ROLES["security"]
+    request = ReviewRequest(task="Search files.", output='subprocess.run(cmd, shell=True)')
+    evidence = {"output_quote": "subprocess.run(cmd, shell=True)",
+                "basis_source": "reviewer_rule", "basis_quote": phrase}
+    review = ScriptedJudge([opinion(evidence=evidence)], role="security").review(request)
+    assert review.vote == Vote.REVISE
+    with pytest.raises(ValueError, match="evidence failed validation"):
+        ScriptedJudge([opinion(evidence=evidence)], role="accuracy").review(request)

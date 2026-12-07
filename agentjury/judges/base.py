@@ -376,7 +376,8 @@ class Judge(ABC):
 
         if self.requires_evidence:
             try:
-                validate_evidence(opinion.vote, [f.evidence for f in opinion.findings], request)
+                validate_evidence(opinion.vote, [f.evidence for f in opinion.findings], request,
+                                  role_description=ROLES.get(self.role))
             except ValueError:
                 # An unsupported concern is neither a trusted blocking finding
                 # nor a reason to ask for a new opinion that can erase it.
