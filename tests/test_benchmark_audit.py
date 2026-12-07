@@ -123,7 +123,7 @@ def test_audit_names_reviewer_with_no_successful_review_from_panel_spec():
 
     result = audit_report(report)
 
-    assert result["judges"]["c"]["name"] == "executive:openrouter:vendor/c:free"
+    assert result["judges"]["c"]["name"] == "executive/openrouter/vendor/c:free"
     assert result["judges"]["c"]["pending"] == 4
 
 
@@ -194,3 +194,12 @@ def test_audit_text_escapes_controls_in_saved_labels(tmp_path, capsys):
     assert "\x1b" not in output
     assert "\nFAKE OK" not in output
     assert "\\nFAKE OK\\u001b" in output
+
+
+def test_spec_entry_name_matches_saved_reviewer_names():
+    from agentjury.benchmark_audit import _spec_entry_name
+
+    assert _spec_entry_name("security:openrouter:google/m:free") == "security/openrouter/google/m:free"
+    assert _spec_entry_name("tests:openai:gpt-x") == "tests/openai"
+    assert _spec_entry_name("critic:anthropic") == "critic/anthropic"
+    assert _spec_entry_name("accuracy:ollama:qwen3:8b") == "accuracy/ollama/qwen3:8b"

@@ -59,6 +59,16 @@ def _validate(report: dict) -> None:
             raise ValueError("Invalid benchmark report.")
 
 
+def _spec_entry_name(entry: str) -> str:
+    """Name a panel entry the way its reviewer names itself in saved reviews."""
+    fields = [part.strip() for part in entry.split(":", 2)]
+    if len(fields) < 2 or not all(fields):
+        return entry
+    if fields[1] in ("openai", "anthropic"):
+        return f"{fields[0]}/{fields[1]}"
+    return "/".join(fields)
+
+
 def audit_report(report: dict) -> dict:
     """Return descriptive vote and shared-error counts, omitting review text."""
     _validate(report)
@@ -73,7 +83,7 @@ def audit_report(report: dict) -> dict:
         entries = panel["spec"].split(",")
         if len(entries) == len(panel["config_ids"]):
             for config_id, entry in zip(panel["config_ids"], entries):
-                fallback_names.setdefault(config_id, entry.strip() or config_id[:12])
+                fallback_names.setdefault(config_id, _spec_entry_name(entry.strip()) or config_id[:12])
     judges = {config_id: {
         "name": fallback_names.get(config_id, config_id[:12]),
         "judged": 0, "correct": 0,

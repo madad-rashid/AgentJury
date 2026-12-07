@@ -199,8 +199,8 @@ can change. Set `OPENROUTER_API_KEY` first, or use installed Ollama models.
 
 ```powershell
 agentjury benchmark `
-  --panel 'accuracy:openrouter:nvidia/nemotron-3.5-lightning:free,critic:openrouter:cohere/north-mini-code:free' `
-  --panel 'accuracy:openrouter:nvidia/nemotron-3.5-lightning:free,critic:openrouter:nex-agi/nex-n2.5-mini:free' `
+  --panel 'accuracy:openrouter:nvidia/nemotron-3.5-lightning:free,critic:openrouter:nvidia/nemotron-3-ultra-550b-a55b:free' `
+  --panel 'accuracy:openrouter:nvidia/nemotron-3-ultra-550b-a55b:free,critic:openrouter:nvidia/nemotron-3.5-lightning:free' `
   --max-calls 20
 ```
 
@@ -210,7 +210,7 @@ configurations run once. The default cap is 20 actual completion attempts per
 invocation. If the cap stops a run, continue using its printed report path:
 
 ```powershell
-agentjury benchmark --panel 'accuracy:openrouter:nvidia/nemotron-3.5-lightning:free,critic:openrouter:cohere/north-mini-code:free' --panel 'accuracy:openrouter:nvidia/nemotron-3.5-lightning:free,critic:openrouter:nex-agi/nex-n2.5-mini:free' --resume .agentjury/benchmarks/REPORT.json --max-calls 20
+agentjury benchmark --panel 'accuracy:openrouter:nvidia/nemotron-3.5-lightning:free,critic:openrouter:nvidia/nemotron-3-ultra-550b-a55b:free' --panel 'accuracy:openrouter:nvidia/nemotron-3-ultra-550b-a55b:free,critic:openrouter:nvidia/nemotron-3.5-lightning:free' --resume .agentjury/benchmarks/REPORT.json --max-calls 20
 ```
 
 If the cap is reached between a judge's first response and its retry or
