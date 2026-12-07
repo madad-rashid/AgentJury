@@ -22,17 +22,21 @@ blocking rules, and the same human adjudication.
    Code uses. A tool installer keeps it isolated from your project:
 
    ```bash
-   uv tool install "agentjury[all]>=0.5.1,<0.6"
+   uv tool install "agentjury[all]>=0.5.2,<0.6"
    # or
-   pipx install "agentjury>=0.5.1,<0.6"
+   pipx install "agentjury>=0.5.2,<0.6"
    pipx inject agentjury openai anthropic
    ```
 
    `agentjury change` needs 0.5.1 or later; 0.5.0 does not have it. Check with
    `agentjury change --help`.
-2. Set provider keys for the default panel (`OPENAI_API_KEY`,
-   `ANTHROPIC_API_KEY`) in the environment Claude Code starts from, or choose
-   another panel below. Do not keep keys in files you review.
+2. Put provider keys for the default panel (`OPENAI_API_KEY`,
+   `ANTHROPIC_API_KEY`) in a `.env` file at the root of the repository you
+   review (from 0.5.2; `.env.example` shows the format), or choose another
+   panel below. Git should ignore that file, and `prepare` never sends `.env`
+   files. Exporting `ANTHROPIC_API_KEY` in the shell that starts Claude Code
+   also works, but Claude Code then offers to bill that key instead of your
+   claude.ai login.
 3. In Claude Code, add this repository as a plugin marketplace and install the
    plugin:
 
