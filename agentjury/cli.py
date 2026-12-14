@@ -107,7 +107,13 @@ def cmd_review(args: argparse.Namespace) -> int:
             model=args.producer_model,
         ),
     )
-    verdict = build_panel(args.panel, quorum=args.quorum).review(request)
+    spec = args.panel
+    if spec is None:
+        spec, source = panel_config.default_panel("AGENTJURY_PANEL", DEFAULT_PANEL, ("accuracy", "critic"))
+        if source == "openrouter":
+            print(f"No --panel given; only OPENROUTER_API_KEY is set, so using {spec}. "
+                  "The task and output are sent to OpenRouter.", file=sys.stderr)
+    verdict = build_panel(spec, quorum=args.quorum).review(request)
 
     if args.json:
         print(verdict.model_dump_json(indent=2))
@@ -463,8 +469,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("task", help="File containing the task the agent was given.")
     p.add_argument("output", help="File containing the agent's output, or - for stdin.")
     p.add_argument("--context", help="File with background the judges should know.")
-    p.add_argument("--panel", default=os.environ.get("AGENTJURY_PANEL", DEFAULT_PANEL),
-                   help=f"role:provider[:model] entries, comma-separated (default: {DEFAULT_PANEL})")
+    p.add_argument("--panel",
+                   help=f"role:provider[:model] entries, comma-separated (default: $AGENTJURY_PANEL, "
+                        f"else {DEFAULT_PANEL}, else a two-vendor OpenRouter panel when only "
+                        "OPENROUTER_API_KEY is set)")
     p.add_argument("--roles", default=os.environ.get("AGENTJURY_ROLES"),
                    help="JSON file of extra roles {name: description}, e.g. a domain expert.")
     p.add_argument("--quorum", type=int, help="Minimum judges that must respond (default: majority).")

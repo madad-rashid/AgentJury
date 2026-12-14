@@ -603,6 +603,9 @@ def cmd_prepare(args: argparse.Namespace) -> int:
         roles = code_roles()
         if args.roles:
             roles.update(_roles_file(args.roles))
+        if args.panel is None:
+            args.panel, _ = panel_config.default_panel(
+                "AGENTJURY_CHANGE_PANEL", DEFAULT_CHANGE_PANEL, ("correctness", "security"))
         panel = _panel(args.panel, args.quorum, roles)
         reviewers = destinations(panel)
         bundle = ChangeBundle(
@@ -836,8 +839,9 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
     p.add_argument("--context-lines", type=int, default=DEFAULT_CONTEXT_LINES,
                    help=f"Unchanged lines around each change (default: {DEFAULT_CONTEXT_LINES}).")
     p.add_argument("--test-log", help="Test output file inside the repository; supplied evidence, not run by AgentJury.")
-    p.add_argument("--panel", default=os.environ.get("AGENTJURY_CHANGE_PANEL", DEFAULT_CHANGE_PANEL),
-                   help=f"role:provider[:model] entries (default: $AGENTJURY_CHANGE_PANEL or {DEFAULT_CHANGE_PANEL}).")
+    p.add_argument("--panel",
+                   help=f"role:provider[:model] entries (default: $AGENTJURY_CHANGE_PANEL, else {DEFAULT_CHANGE_PANEL}, "
+                        "else a two-vendor OpenRouter panel when only OPENROUTER_API_KEY is set).")
     p.add_argument("--roles", default=os.environ.get("AGENTJURY_ROLES"),
                    help="JSON file of extra roles; the packaged correctness, security and tests roles are always available.")
     p.add_argument("--quorum", type=int, help="Minimum judges that must vote (default: majority).")
