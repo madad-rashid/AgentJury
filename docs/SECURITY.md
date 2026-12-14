@@ -33,7 +33,13 @@ See [the recorded checks](REVIEW_INTEGRITY_VALIDATION.md#corrected-implementatio
 
 Review policy 0.7 stops immediately when readable JSON fails the opinion schema
 or a parsed opinion fails evidence validation. The unavailable judge contributes
-an error, not a trusted finding or blocking vote. Only unreadable JSON gets one
+an error, not a trusted finding or blocking vote. One narrow exception keeps a
+review whose other findings check out: a finding with failed excerpts is
+dropped, never repaired, when it is not blocking, the review still has at least
+one checked finding, and, for an approval or abstention, it is not major. A
+dropped finding's text is not saved; the review records only how many were
+dropped. Dropping can therefore never remove a blocking concern or let an
+approval shed a major one. Only unreadable JSON gets one
 retry; raw concerns in unreadable text are not semantically preserved. This
 closes the recorded evidence-invalid concern followed by repaired approval.
 It does not detect direct unsafe approvals. In fresh local held-out probes,

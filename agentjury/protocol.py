@@ -183,6 +183,14 @@ class Review(BaseModel):
         default=None, ge=0, le=1,
         description="Judge's own stated confidence. Weak signal; recorded, not trusted.",
     )
+    dropped_findings: int = Field(
+        default=0, ge=0,
+        description=(
+            "Findings removed because their excerpts failed validation. Their text is "
+            "not kept. Only non-blocking findings are dropped, and only when the "
+            "review still has at least one checked finding."
+        ),
+    )
 
     rubric_version: str = Field(description="Version of the role definitions used.")
     prompt_hash: str = Field(description="Hash of the exact system prompt sent to the judge.")

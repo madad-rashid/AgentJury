@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field, ValidationError
 from typing import Any
 
 from ..protocol import Finding, FindingEvidence, Review, ReviewRequest, Severity, Vote
-from .evidence import REVIEWER_RULE, validate_evidence
+from .evidence import REVIEWER_RULE, invalid_evidence, validate_evidence
 
 RUBRIC_VERSION = "0.7"
 
@@ -298,13 +298,32 @@ class CompletionCheckpointFailed(OSError):
     """A caller could not save progress before sending a completion."""
 
 
+def _can_drop(vote: Vote, removed: list[OpinionFinding], kept: list[OpinionFinding]) -> bool:
+    """Whether findings with failed excerpts can be dropped and the review kept.
+
+    Dropping must never make a review more permissive than the reviewer meant:
+    a blocking concern is never dropped, an approval or abstention never loses a
+    major concern, and at least one checked finding must remain to show the
+    reviewer grounded its work. Otherwise the whole review is unavailable.
+    """
+    if not kept:
+        return False
+    if any(f.severity == "blocking" for f in removed):
+        return False
+    if vote != Vote.REVISE and any(f.severity == "major" for f in removed):
+        return False
+    return True
+
+
 class Judge(ABC):
     """One reviewer: a role plus a model that plays it.
 
     Failure policy: `timeout` seconds per call (enforced by the provider client),
     one retry on any provider error, one repair round-trip for unreadable JSON.
-    Readable invalid schemas and failed evidence are unavailable, without repair;
-    the Panel records the validation failure rather than a vote or finding.
+    Readable invalid schemas are unavailable, without repair. A finding whose
+    excerpts fail validation is dropped (never repaired) when ``_can_drop``
+    allows it; otherwise the whole review is unavailable and the Panel records
+    the validation failure rather than a vote or finding.
     """
 
     provider: str = "unknown"
@@ -374,19 +393,30 @@ class Judge(ABC):
             tokens_in = (tokens_in or 0) + (completion.tokens_in or 0)
             tokens_out = (tokens_out or 0) + (completion.tokens_out or 0)
 
+        kept = list(opinion.findings)
+        dropped = 0
         if self.requires_evidence:
+            unavailable = ValueError(
+                f"Judge finding evidence failed validation ({phase}); review unavailable."
+            )
             try:
-                validate_evidence(opinion.vote, [f.evidence for f in opinion.findings], request,
-                                  role_description=ROLES.get(self.role))
+                if opinion.vote == Vote.REVISE and not opinion.findings:
+                    raise ValueError("Review evidence missing.")
+                bad = set(invalid_evidence([f.evidence for f in opinion.findings], request,
+                                           role_description=ROLES.get(self.role)))
             except ValueError:
-                # An unsupported concern is neither a trusted blocking finding
-                # nor a reason to ask for a new opinion that can erase it.
-                raise ValueError(
-                    f"Judge finding evidence failed validation ({phase}); review unavailable."
-                ) from None
+                raise unavailable from None
+            if bad:
+                removed = [f for i, f in enumerate(opinion.findings) if i in bad]
+                kept = [f for i, f in enumerate(opinion.findings) if i not in bad]
+                if not _can_drop(opinion.vote, removed, kept):
+                    # An unsupported concern is neither a trusted blocking finding
+                    # nor a reason to ask for a new opinion that can erase it.
+                    raise unavailable
+                dropped = len(removed)
 
         latency_ms = int((time.perf_counter() - started) * 1000)
-        findings = [Finding(text=f.text, severity=f.severity, evidence=f.evidence) for f in opinion.findings]
+        findings = [Finding(text=f.text, severity=f.severity, evidence=f.evidence) for f in kept]
         reason = opinion.reason
         if self.requires_evidence:
             count = len(findings)
@@ -400,6 +430,9 @@ class Judge(ABC):
                 reason = f"Reviewer requests revision: {count} {noun} with checked excerpts."
             else:
                 reason = "Reviewer abstained because it could not evaluate the output."
+            if dropped:
+                noun = "finding" if dropped == 1 else "findings"
+                reason += f" {dropped} {noun} dropped: excerpts failed validation."
 
         return Review(
             judge=self.name,
@@ -412,6 +445,7 @@ class Judge(ABC):
             reason=reason,
             findings=findings,
             self_confidence=opinion.confidence,
+            dropped_findings=dropped,
             rubric_version=RUBRIC_VERSION,
             prompt_hash=self.prompt_hash,
             config_id=self.config_id,

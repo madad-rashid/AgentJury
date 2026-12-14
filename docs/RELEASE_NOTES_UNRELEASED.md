@@ -17,3 +17,10 @@ Released versions: [v0.5.3](RELEASE_NOTES_v0.5.3.md), [v0.5.2](RELEASE_NOTES_v0.
   is never stored, so case text, model output and keys stay out of the report.
   Any other error is recorded as its type, HTTP status if known, and `(other)`,
   for example `RuntimeError HTTP 429 (other)`.
+- One finding with an unmatched excerpt no longer discards a reviewer's whole
+  review. The finding is dropped and the rest of the review counts, provided
+  the dropped finding is not blocking, an approval or abstention would not lose
+  a major concern, and at least one checked finding remains. Otherwise the
+  review is unavailable as before. The reason line says how many findings were
+  dropped, and saved reviews carry a new `dropped_findings` count (older
+  verdicts load with 0). Prompts and prompt hashes are unchanged.

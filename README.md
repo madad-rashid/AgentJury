@@ -82,7 +82,10 @@ Findings must cite short excerpts from the task, context, output, artifacts, or
 reviewer rule (the manipulation rule as the prompt states it, or the reviewer's
 own role description). AgentJury checks each excerpt against that source, allowing
 only whitespace, common quote and dash, and Unicode NFKC differences. If
-a parsed review has invalid evidence or its readable JSON fails the opinion
+one finding's excerpts fail, that finding is dropped and the review kept, but
+only when the dropped finding is not blocking, an approval would not lose a
+major concern, and at least one checked finding remains; the review then says
+how many findings were dropped. Otherwise, or if readable JSON fails the opinion
 schema, that judge is unavailable immediately. Only unreadable JSON gets one
 retry. The jury may report `insufficient_jury`. The display marks
 accepted findings `[excerpts checked]`; saved verdicts retain the excerpts
