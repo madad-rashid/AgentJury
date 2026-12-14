@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field, ValidationError
 from typing import Any
 
 from ..protocol import Finding, FindingEvidence, Review, ReviewRequest, Severity, Vote
-from .evidence import REVIEWER_RULE, invalid_evidence, validate_evidence
+from .evidence import REVIEWER_RULE, evidence_failures
 
 RUBRIC_VERSION = "0.7"
 
@@ -396,23 +396,32 @@ class Judge(ABC):
         kept = list(opinion.findings)
         dropped = 0
         if self.requires_evidence:
-            unavailable = ValueError(
-                f"Judge finding evidence failed validation ({phase}); review unavailable."
-            )
+            def unavailable(detail: str) -> ValueError:
+                # The detail names the failed check only, never case text.
+                return ValueError(
+                    f"Judge finding evidence failed validation ({phase}); review unavailable. {detail}"
+                )
+            total = len(opinion.findings)
+            if opinion.vote == Vote.REVISE and not total:
+                raise unavailable("A revise vote came with no findings.")
             try:
-                if opinion.vote == Vote.REVISE and not opinion.findings:
-                    raise ValueError("Review evidence missing.")
-                bad = set(invalid_evidence([f.evidence for f in opinion.findings], request,
-                                           role_description=ROLES.get(self.role)))
+                failures = evidence_failures([f.evidence for f in opinion.findings], request,
+                                             role_description=ROLES.get(self.role))
             except ValueError:
-                raise unavailable from None
-            if bad:
+                raise unavailable("Artifact identities are ambiguous.") from None
+            if failures:
+                bad = {index for index, _ in failures}
                 removed = [f for i, f in enumerate(opinion.findings) if i in bad]
                 kept = [f for i, f in enumerate(opinion.findings) if i not in bad]
                 if not _can_drop(opinion.vote, removed, kept):
                     # An unsupported concern is neither a trusted blocking finding
                     # nor a reason to ask for a new opinion that can erase it.
-                    raise unavailable
+                    detail = "; ".join(
+                        f"finding {index + 1} of {total} ({opinion.findings[index].severity}): {reason}"
+                        for index, reason in failures[:5]
+                    )
+                    more = f"; and {len(failures) - 5} more" if len(failures) > 5 else ""
+                    raise unavailable(f"Failed: {detail}{more}.")
                 dropped = len(removed)
 
         latency_ms = int((time.perf_counter() - started) * 1000)

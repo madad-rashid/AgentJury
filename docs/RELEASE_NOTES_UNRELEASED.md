@@ -24,3 +24,14 @@ Released versions: [v0.5.3](RELEASE_NOTES_v0.5.3.md), [v0.5.2](RELEASE_NOTES_v0.
   review is unavailable as before. The reason line says how many findings were
   dropped, and saved reviews carry a new `dropped_findings` count (older
   verdicts load with 0). Prompts and prompt hashes are unchanged.
+- `--panel` is optional with only an OpenRouter key. When no panel is given,
+  `AGENTJURY_PANEL` (or `AGENTJURY_CHANGE_PANEL`) is unset, and
+  `OPENROUTER_API_KEY` is set without both native vendor keys, `review` and
+  `change prepare` use a two-vendor OpenRouter panel: `openai/gpt-6.1-sol` and
+  `anthropic/claude-sonnet-5.5`. `review` prints the chosen panel and that the
+  material goes to OpenRouter; `change prepare` shows it in the preview.
+  Behaviour with both native keys, or with a configured panel, is unchanged.
+- A review rejected for failed excerpts now says which finding failed and
+  which check, for example `finding 2 of 5 (major): output excerpt not found in
+  its source (212 chars)`. The detail gives positions, severities and lengths
+  only, never task, output or excerpt text.

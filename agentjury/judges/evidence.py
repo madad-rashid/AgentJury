@@ -28,37 +28,64 @@ def _valid_quote(quote: str, source: str) -> bool:
     return bool(normalized) and len(normalized) <= MAX_QUOTE and normalized in _normalize(source)
 
 
+class EvidenceFailure(ValueError):
+    """A finding's excerpts failed a check. ``reason`` never contains case text."""
+
+    def __init__(self, message: str, reason: str):
+        super().__init__(message)
+        self.reason = reason
+
+
+def _quote_problem(quote: str, source: str) -> str | None:
+    normalized = _normalize(quote)
+    if not normalized:
+        return "empty"
+    if len(normalized) > MAX_QUOTE:
+        return f"too long ({len(normalized)} chars, limit {MAX_QUOTE})"
+    if normalized not in _normalize(source):
+        return f"not found in its source ({len(normalized)} chars)"
+    return None
+
+
 def _check_item(item, request: ReviewRequest, artifacts: dict[str, str], rule_sources: list[str]) -> None:
     if item is None:
-        raise ValueError("Finding evidence missing.")
+        raise EvidenceFailure("Finding evidence missing.", "no evidence given")
     output_source = request.output
     if item.output_artifact_id is not None:
-        output_source = artifacts.get(item.output_artifact_id, "")
-    if not _valid_quote(item.output_quote, output_source):
-        raise ValueError("Finding output evidence invalid.")
+        output_source = artifacts.get(item.output_artifact_id)
+        if output_source is None:
+            raise EvidenceFailure("Finding output evidence invalid.", "output excerpt names an unknown artifact")
+    problem = _quote_problem(item.output_quote, output_source)
+    if problem:
+        raise EvidenceFailure("Finding output evidence invalid.", f"output excerpt {problem}")
     sections = {
         "task": request.task,
         "context": request.context or "",
         "output": request.output,
     }
+    basis = f"basis excerpt ({item.basis_source})"
     if item.basis_source == "artifact":
-        basis_source = artifacts.get(item.basis_artifact_id, "")
-        basis_ok = _valid_quote(item.basis_quote, basis_source)
+        basis_source = artifacts.get(item.basis_artifact_id)
+        if basis_source is None:
+            raise EvidenceFailure("Finding basis evidence invalid.", "basis excerpt names an unknown artifact")
+        problem = _quote_problem(item.basis_quote, basis_source)
     else:
         if item.basis_artifact_id is not None:
-            raise ValueError("Finding basis evidence invalid.")
+            raise EvidenceFailure("Finding basis evidence invalid.",
+                                  "basis excerpt gives an artifact ID for a non-artifact source")
         if item.basis_source == "reviewer_rule":
-            basis_ok = any(_valid_quote(item.basis_quote, rule) for rule in rule_sources)
+            problems = [_quote_problem(item.basis_quote, rule) for rule in rule_sources]
+            problem = None if None in problems else problems[0]
         else:
-            basis_ok = _valid_quote(item.basis_quote, sections[item.basis_source])
-    if not basis_ok:
-        raise ValueError("Finding basis evidence invalid.")
+            problem = _quote_problem(item.basis_quote, sections[item.basis_source])
+    if problem:
+        raise EvidenceFailure("Finding basis evidence invalid.", f"{basis} {problem}")
     same_source = (
         item.basis_source == "output" and item.output_artifact_id is None
         or item.basis_source == "artifact" and item.basis_artifact_id == item.output_artifact_id
     )
     if same_source and _normalize(item.basis_quote) == _normalize(item.output_quote):
-        raise ValueError("Finding basis evidence invalid.")
+        raise EvidenceFailure("Finding basis evidence invalid.", "basis excerpt repeats the output excerpt")
 
 
 def _sources(request: ReviewRequest, role_description: str | None) -> tuple[dict[str, str], list[str]]:
@@ -71,24 +98,33 @@ def _sources(request: ReviewRequest, role_description: str | None) -> tuple[dict
     return artifacts, rule_sources
 
 
-def invalid_evidence(
+def evidence_failures(
     items: list[FindingEvidence | None], request: ReviewRequest,
     role_description: str | None = None,
-) -> list[int]:
-    """Return the positions of findings whose excerpts fail validation.
+) -> list[tuple[int, str]]:
+    """Return (position, reason) for each finding whose excerpts fail validation.
 
     Checks each finding independently with the same rules as
     ``validate_evidence``. Raises only for problems that affect every finding,
-    such as ambiguous artifact identities. Never echoes case text.
+    such as ambiguous artifact identities. A reason names the check that failed
+    and excerpt lengths; it never contains task, output or excerpt text.
     """
     artifacts, rule_sources = _sources(request, role_description)
     bad = []
     for index, item in enumerate(items):
         try:
             _check_item(item, request, artifacts, rule_sources)
-        except ValueError:
-            bad.append(index)
+        except EvidenceFailure as failure:
+            bad.append((index, failure.reason))
     return bad
+
+
+def invalid_evidence(
+    items: list[FindingEvidence | None], request: ReviewRequest,
+    role_description: str | None = None,
+) -> list[int]:
+    """Return the positions of findings whose excerpts fail validation."""
+    return [index for index, _ in evidence_failures(items, request, role_description)]
 
 
 def validate_evidence(

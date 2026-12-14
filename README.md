@@ -86,7 +86,9 @@ one finding's excerpts fail, that finding is dropped and the review kept, but
 only when the dropped finding is not blocking, an approval would not lose a
 major concern, and at least one checked finding remains; the review then says
 how many findings were dropped. Otherwise, or if readable JSON fails the opinion
-schema, that judge is unavailable immediately. Only unreadable JSON gets one
+schema, that judge is unavailable immediately. The error names which finding
+failed and which check, for example `finding 2 of 5 (major): output excerpt not
+found in its source (212 chars)`, never the excerpt itself. Only unreadable JSON gets one
 retry. The jury may report `insufficient_jury`. The display marks
 accepted findings `[excerpts checked]`; saved verdicts retain the excerpts
 locally. This check does not prove that a finding interprets an excerpt
@@ -112,6 +114,13 @@ above. To work from a checkout of current `main` instead, install with
 $env:OPENROUTER_API_KEY = 'your-key'
 agentjury review task.md output.md --panel 'accuracy:openrouter:openai/gpt-4o,critic:openrouter:anthropic/claude-sonnet-4'
 ```
+
+From the next release, `--panel` is optional with one key. When no panel is
+given, `AGENTJURY_PANEL` is unset, and `OPENROUTER_API_KEY` is set without both
+`OPENAI_API_KEY` and `ANTHROPIC_API_KEY`, AgentJury uses a two-vendor
+OpenRouter panel (`openai/gpt-6.1-sol` and `anthropic/claude-sonnet-5.5`) and
+says so before sending. `agentjury change prepare` does the same with the
+correctness and security roles and shows the panel in its preview.
 
 Choose model slugs currently supported by OpenRouter. Use a stable
 `vendor/model` slug; dynamic aliases such as `openrouter/auto` are rejected

@@ -10,7 +10,35 @@ from .judges import (
     openai_judge,
     openrouter_judge,
 )
+import os
+
 from .panel import Panel
+
+# Used when no panel is given, no native vendor key pair is set, and an
+# OpenRouter key is: one key, two independent vendors.
+OPENROUTER_MODELS = ("openai/gpt-6.1-sol", "anthropic/claude-sonnet-5.5")
+
+
+def _has(name: str) -> bool:
+    return bool(os.environ.get(name, "").strip())
+
+
+def default_panel(env_var: str, native: str, roles: tuple[str, str]) -> tuple[str, str]:
+    """Choose the panel when ``--panel`` is not given. Returns (spec, source).
+
+    Order: the environment variable; the native default when both vendor keys
+    are set; a two-vendor OpenRouter panel when only an OpenRouter key is set;
+    otherwise the native default, which then reports the missing keys.
+    """
+    configured = os.environ.get(env_var, "").strip()
+    if configured:
+        return configured, "env"
+    if _has("OPENAI_API_KEY") and _has("ANTHROPIC_API_KEY"):
+        return native, "native"
+    if _has("OPENROUTER_API_KEY"):
+        spec = ",".join(f"{role}:openrouter:{model}" for role, model in zip(roles, OPENROUTER_MODELS))
+        return spec, "openrouter"
+    return native, "native"
 
 
 def build_panel(spec: str, quorum: int | None = None) -> Panel:
