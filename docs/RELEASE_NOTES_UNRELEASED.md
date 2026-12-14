@@ -10,4 +10,11 @@ Released versions: [v0.5.4](RELEASE_NOTES_v0.5.4.md), [v0.5.3](RELEASE_NOTES_v0.
 
 ## Changes since 0.5.4
 
-None yet.
+- New GitHub Action in `integrations/github-action/`. It prepares and sends a
+  change review for a pull request, posts or updates one comment with the
+  verdict, writes the job summary, and fails the step according to `fail-on`
+  (`never`, `blocked`, `needs_revision` or `no_verdict`; default `blocked`).
+  Pull request text reaches the scripts only through the environment.
+- `python -m agentjury.ci_comment VERDICT.json` renders a saved verdict as
+  Markdown. Reviewer text is escaped so it cannot add links, HTML, headings or
+  mentions.
