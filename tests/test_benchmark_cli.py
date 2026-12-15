@@ -182,3 +182,17 @@ def test_equal_panels_are_labeled_as_tied(fake_panels, monkeypatch, capsys):
     assert "Tied provisional" in output
     assert "--panel panel-a" in output
     assert "--panel panel-b" in output
+
+
+def test_repeats_are_previewed_and_kept_on_resume(fake_panels, capsys):
+    assert main(["benchmark", "--panel", "demo", "--max-calls", "1", "--repeats", "2"]) == 4
+    assert "(2 runs each)" in capsys.readouterr().out
+    report_path = next((__import__("pathlib").Path(".agentjury/benchmarks")).glob("*.json"))
+    assert json.loads(report_path.read_text(encoding="utf-8"))["repeats"] == 2
+    assert main(["benchmark", "--panel", "demo", "--resume", str(report_path), "--max-calls", "200"]) == 0
+    assert json.loads(report_path.read_text(encoding="utf-8"))["state"] == "complete"
+
+
+def test_repeats_out_of_range_is_a_configuration_error(fake_panels, capsys):
+    assert main(["benchmark", "--panel", "demo", "--repeats", "9"]) == 5
+    assert "--repeats" in capsys.readouterr().err

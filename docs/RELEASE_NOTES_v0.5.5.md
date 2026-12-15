@@ -69,3 +69,16 @@ endpoints and test clients, not on a GitHub runner or inside host applications.
   asked to break a tie. The new verdict records `parent_run_id`,
   `rereview_scope` and `carried_findings`; older verdicts load without them.
   Reviewers in a re-review are not blind to the earlier findings.
+- Benchmark case files may use `schema_version` `2`, which adds optional
+  `source`, `task_type`, `flaw_type`, `split` and per-grader `labels`. These
+  fields do not change the case hash. Version 1 files load as before.
+- `agentjury benchmark --repeats N` runs every job N times (1 to 5) to measure
+  how consistent each reviewer is; reports without repeats keep their shape.
+- `benchmark-audit` adds catch rates by flaw type, panel results by split,
+  each reviewer's agreement with its own first run, reported cost per
+  reviewer and per panel, and grader agreement with Cohen's kappa.
+- New [benchmark plan](BENCHMARK_PLAN.md): the questions, hypotheses, case
+  mix, labelling rules and decisions for the public benchmark, written before
+  any run.
+- [Labelling guide](LABELLING_GUIDE.md) for benchmark graders, and
+  `benchmarks/pilot.json`: 20 synthetic schema-2 cases for the pilot run.

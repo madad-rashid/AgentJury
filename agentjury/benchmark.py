@@ -62,12 +62,15 @@ def _check_candidate(candidate: Candidate) -> None:
         raise ValueError("Panel contains a duplicate judge configuration.")
 
 
-def job_key(case: BenchmarkCase, judge: Judge) -> str:
-    return hashlib.sha256(f"{case_hash(case)}:{judge.config_id}".encode("ascii")).hexdigest()
+def job_key(case: BenchmarkCase, judge: Judge, repeat: int = 0) -> str:
+    """Job identity. Repeat 0 keeps the original key, so reports without repeats stay valid."""
+    suffix = f":repeat{repeat}" if repeat else ""
+    return hashlib.sha256(f"{case_hash(case)}:{judge.config_id}{suffix}".encode("ascii")).hexdigest()
 
 
 def _metadata(cases: list[BenchmarkCase], candidates: list[Candidate]) -> tuple[list[dict], list[dict]]:
-    case_rows = [{"id": case.id, "label": case.label, "hash": case_hash(case)} for case in cases]
+    case_rows = [{"id": case.id, "label": case.label, "hash": case_hash(case), **case.metadata()}
+                 for case in cases]
     panel_rows = [
         {"spec": candidate.spec, "panel_id": candidate.panel.panel_id,
          "config_ids": [judge.config_id for judge in candidate.panel.judges],
@@ -78,23 +81,25 @@ def _metadata(cases: list[BenchmarkCase], candidates: list[Candidate]) -> tuple[
     return case_rows, panel_rows
 
 
-def _jobs(cases: list[BenchmarkCase], candidates: list[Candidate]):
+def _jobs(cases: list[BenchmarkCase], candidates: list[Candidate], repeats: int = 1):
+    """Every distinct job, all first runs before any repeat, so a capped run covers cases first."""
     seen = set()
-    for case in cases:
-        for candidate in candidates:
-            for judge in candidate.panel.judges:
-                key = job_key(case, judge)
-                if key not in seen:
-                    seen.add(key)
-                    yield key, case, judge
+    for repeat in range(repeats):
+        for case in cases:
+            for candidate in candidates:
+                for judge in candidate.panel.judges:
+                    key = job_key(case, judge, repeat)
+                    if key not in seen:
+                        seen.add(key)
+                        yield key, case, judge
 
 
-def distinct_jobs(cases: list[BenchmarkCase], candidates: list[Candidate]) -> int:
-    return sum(1 for _ in _jobs(cases, candidates))
+def distinct_jobs(cases: list[BenchmarkCase], candidates: list[Candidate], repeats: int = 1) -> int:
+    return sum(1 for _ in _jobs(cases, candidates, repeats))
 
 
-def maximum_attempts(cases: list[BenchmarkCase], candidates: list[Candidate]) -> int:
-    return sum(2 * (judge.retries + 1) for _, _, judge in _jobs(cases, candidates))
+def maximum_attempts(cases: list[BenchmarkCase], candidates: list[Candidate], repeats: int = 1) -> int:
+    return sum(2 * (judge.retries + 1) for _, _, judge in _jobs(cases, candidates, repeats))
 
 
 # Fixed phrases raised by AgentJury's own judges, mapped to short reasons.
@@ -179,15 +184,18 @@ def run(
     report_path: Path, max_calls: int = 20, resume: bool = False,
     retry_errors: bool = False, progress: Callable[[str], None] | None = None,
     on_snapshot: Callable[[dict], dict] | None = None, source: str | None = None,
+    repeats: int = 1,
 ) -> dict:
     if max_calls <= 0:
         raise ValueError("--max-calls must be positive.")
+    if not 1 <= repeats <= 5:
+        raise ValueError("--repeats must be between 1 and 5.")
     if not cases or not candidates:
         raise ValueError("Benchmark needs cases and at least one panel.")
     for candidate in candidates:
         _check_candidate(candidate)
     case_rows, panel_rows = _metadata(cases, candidates)
-    jobs = list(_jobs(cases, candidates))
+    jobs = list(_jobs(cases, candidates, repeats))
     if resume:
         try:
             report = json.loads(report_path.read_text(encoding="utf-8"))
@@ -196,6 +204,7 @@ def run(
         if (not isinstance(report, dict) or report.get("schema_version") != "1"
                 or report.get("pack_hash") != pack_hash
                 or report.get("cases") != case_rows or report.get("panels") != panel_rows
+                or report.get("repeats", 1) != repeats
                 or not isinstance(report.get("jobs"), dict)
                 or not isinstance(report.get("calls_total"), int)
                 or report["calls_total"] < 0):
@@ -217,6 +226,8 @@ def run(
             "state": "partial", "pack_hash": pack_hash, "cases": case_rows,
             "panels": panel_rows, "jobs": {}, "calls_total": 0, "source": source,
         }
+        if repeats > 1:
+            report["repeats"] = repeats
     calls_this_run = 0
     for key, case, judge in jobs:
         old = report["jobs"].get(key)
