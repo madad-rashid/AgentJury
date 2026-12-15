@@ -170,8 +170,8 @@ _BLANK = {"", "-", "–", "—", "−", "n/a"}
 _NOT_ADDITIVE = re.compile(r"%|\bper\b|/|average|\bavg\b|rate|price|share|median|mean|ratio|margin|year|date", re.I)
 
 
-_EARLIER = re.compile(r"\b(?:old|prior|previous|before|opening|baseline|budget)\b", re.I)
-_LATER = re.compile(r"\b(?:new|current|after|closing|actual|revised|proposed)\b", re.I)
+_EARLIER = re.compile(r"\b(?:old|prior|previous|before|opening|baseline)\b", re.I)
+_LATER = re.compile(r"\b(?:new|current|after|closing|revised|proposed)\b", re.I)
 
 
 def _direction(first: str, second: str) -> int:
@@ -203,19 +203,19 @@ def _table_changes(header: list[str], number: int, cells: list[str], line: str, 
         if old.percent or new.percent:
             continue
         result.checked += 1
+        # The headers may say which column is the earlier figure: years, or words such as old and new.
+        direction = _direction(header[column - 2], header[column - 1]) if column < len(header) else 0
+        earlier, later = (new, old) if direction < 0 else (old, new)
         if change.percent:
-            # Tables disagree on which column is the base, so either is accepted.
-            ok, expected = _percent_ok(old, new, change)
-            ok = ok or _percent_ok(new, old, change)[0]
+            ok, expected = _percent_ok(earlier, later, change)
+            if not direction:
+                # Unclear headers: tables disagree on which column is the base, so either is accepted.
+                ok = ok or _percent_ok(later, earlier, change)[0]
         else:
-            expected = new.value - old.value
+            expected = later.value - earlier.value
             slack = change.half_unit + sum((n.half_unit for n in (old, new) if n.rounded), Decimal(0))
             ok = abs(abs(expected) - abs(change.value)) <= slack
-        # The size is checked whichever column comes first. The direction is checked only when
-        # the change is written with a sign and the headers say which column is the earlier one.
-        direction = _direction(header[column - 2], header[column - 1]) if column < len(header) else 0
-        if direction < 0:  # the first column is the later figure
-            expected = (old.value - new.value) / abs(new.value) if change.percent else -expected
+        # The direction is judged only when it is clear and the change is written with a sign.
         if (ok and direction and _signed(cells[column]) and expected and change.value
                 and (expected > 0) != (change.value > 0)):
             ok = False

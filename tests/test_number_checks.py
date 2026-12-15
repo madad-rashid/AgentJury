@@ -97,7 +97,9 @@ def table(first, second, old, new, change):
     ("2025", "2026", "100", "80", "+20%", "-20%"),
     ("2026", "2025", "110", "100", "-10%", "10%"),
     ("Current", "Prior", "80", "100", "+20", "-20"),
-    ("Budget", "Actual", "100", "110", "(10%)", "10%"),
+    ("Before", "After", "100", "110", "(10%)", "10%"),
+    ("Old", "New", "100", "110", "+9.1%", "10%"),      # the earlier figure is the base
+    ("2026", "2025", "110", "100", "9.1%", "10%"),
 ])
 def test_a_signed_table_change_in_the_wrong_direction_is_flagged(first, second, old, new, change, expected):
     result = check(table(first, second, old, new, change))
@@ -113,6 +115,8 @@ def test_a_signed_table_change_in_the_wrong_direction_is_flagged(first, second, 
     ("Current", "Prior", "80", "100", "-20%"),
     ("Current", "Prior", "80", "100", "(20)"),
     ("A", "B", "100", "110", "-10%"),         # headers do not say which is earlier
+    ("A", "B", "100", "110", "9.1%"),         # unclear headers: either base is accepted
+    ("Budget", "Actual", "100", "110", "(10%)"),  # variance sign conventions differ
     ("Old", "New", "100", "100", "-0%"),
 ])
 def test_table_change_direction_is_only_judged_when_it_is_clear(first, second, old, new, change):
