@@ -157,6 +157,15 @@ def test_missing_usage_is_unknown(server, monkeypatch):
     assert review.tokens_in is None and review.tokens_out is None
 
 
+def test_reported_cost_is_recorded_and_a_bad_one_is_ignored(server, monkeypatch):
+    assert make_judge(server, monkeypatch).review(REQUEST).cost is None
+    usage = {"prompt_tokens": 20, "completion_tokens": 10, "total_tokens": 30}
+    server["responses"]["openai/test-model"] = [(200, response(usage={**usage, "cost": 0.0042}))]
+    assert make_judge(server, monkeypatch).review(REQUEST).cost == 0.0042
+    server["responses"]["openai/test-model"] = [(200, response(usage={**usage, "cost": "SECRET_MARKER"}))]
+    assert make_judge(server, monkeypatch).review(REQUEST).cost is None
+
+
 def test_timeout_records_failed_judge(server, monkeypatch):
     server["delay"] = 0.2
     judge = make_judge(server, monkeypatch, timeout=0.03)
