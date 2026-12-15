@@ -381,6 +381,27 @@ The confidence figure is a heuristic index, not a calibrated probability. The pl
 
 Judges treat everything they review as untrusted data. Instructions hidden inside an agent output are treated as content, not reviewer instructions. `tests/test_adversarial_live.py` attacks the jury with `examples/injected_output.md`; run it with `AGENTJURY_LIVE=1`.
 
+## Re-review after a fix
+
+```bash
+agentjury rereview RUN task.md revised_output.md
+agentjury rereview RUN task.md revised_output.md --scope findings
+```
+
+A re-review is an ordinary review of the revised output with the earlier run's
+findings given to the reviewers as claims to check. `--scope full` (default)
+reviews the whole output again; `--scope findings` asks only whether the
+earlier findings still apply, which is cheaper to read but will not catch a
+new problem. The new verdict records the run it follows.
+
+Disputes are settled by you, not by another model. Grade a finding `wrong`
+with `agentjury adjudicate` and the next re-review leaves it out. AgentJury
+does not ask a reviewer to break a tie.
+
+Reviewers in a re-review have seen the earlier findings, so their votes are
+less independent than in a first review. At most 20 earlier findings are
+passed on, most severe first.
+
 ## Cost and a monthly budget
 
 When a provider reports what a review cost, AgentJury records it on the review
@@ -570,6 +591,7 @@ not prove interpretation. See [security limits](https://github.com/madad-rashid/
 - [x] Grading queue, text-free grade export and descriptive counts; code benchmark pack (0.5.1)
 - [x] GitHub Action: pull request verdict comment and optional failing check
 - [x] Required roles, reported cost, `agentjury spend` and a monthly budget guard
+- [x] `agentjury rereview`: check a revised output against earlier findings
 - [ ] Reviewer reputation by task type, weighted by human agreement over time
 - [ ] Jury diversity weighting from historical disagreement
 - [ ] Calibrated confidence from observed outcomes

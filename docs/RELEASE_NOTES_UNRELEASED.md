@@ -50,3 +50,11 @@ Released versions: [v0.5.4](RELEASE_NOTES_v0.5.4.md), [v0.5.3](RELEASE_NOTES_v0.
   independent errors would give, the cases every member got wrong, and a
   small-sample flag under 30 common cases. See
   [EVALUATION.md](EVALUATION.md#benchmark-gates-and-metrics).
+- New `agentjury rereview RUN TASK OUTPUT` command. It reviews a revised
+  output with the earlier run's findings added to the context as untrusted
+  claims, most severe first, at most 20. `--scope full` (default) reviews the
+  whole output; `--scope findings` only asks whether the earlier findings
+  still apply. Findings a person graded `wrong` are left out, and no model is
+  asked to break a tie. The new verdict records `parent_run_id`,
+  `rereview_scope` and `carried_findings`; older verdicts load without them.
+  Reviewers in a re-review are not blind to the earlier findings.
