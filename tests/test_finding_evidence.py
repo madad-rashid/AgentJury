@@ -252,3 +252,9 @@ def test_file_headers_are_not_stripped():
     request = ReviewRequest(task="Edit x.", output=output)
     with pytest.raises(ValueError, match="evidence"):
         validate_evidence(Vote.REVISE, [rule_evidence("-- a/x.py\n++ b/x.py extra")], request)
+
+
+def test_text_with_an_at_sign_line_is_not_a_diff():
+    request = ReviewRequest(task="Write a note.", output="@@ Note\nhello")
+    with pytest.raises(ValueError, match="evidence"):
+        validate_evidence(Vote.REVISE, [rule_evidence("+hello")], request)

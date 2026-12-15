@@ -67,7 +67,7 @@ def _strip_quote_markers(value: str) -> str:
 
 
 def _is_diff(value: str) -> bool:
-    return value.startswith("@@ ") or "\n@@ " in value
+    return any(_HUNK.match(line) for line in value.splitlines())
 
 
 def _found(quote: str, source: str) -> bool:
