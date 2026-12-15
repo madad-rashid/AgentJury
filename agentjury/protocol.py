@@ -275,6 +275,18 @@ class Verdict(BaseModel):
     errors: list[str] = Field(
         default_factory=list, description="Judges that failed to return a review, with the reason."
     )
+    required_roles: list[str] = Field(
+        default_factory=list,
+        description="Roles the caller marked as required for a verified verdict.",
+    )
+    required_unmet: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Required roles that were not satisfied, as 'role: reason'. A role is unmet when no "
+            "reviewer in it voted, or one voted revise with a major or blocking finding. "
+            "Any entry here means the status cannot be verified."
+        ),
+    )
     human_verdict: Literal["correct", "flawed"] | None = Field(
         default=None, description="A human's judgement of the producer's output itself, independent of the judges."
     )

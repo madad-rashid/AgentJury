@@ -41,7 +41,7 @@ def default_panel(env_var: str, native: str, roles: tuple[str, str]) -> tuple[st
     return native, "native"
 
 
-def build_panel(spec: str, quorum: int | None = None) -> Panel:
+def build_panel(spec: str, quorum: int | None = None, required_roles: list[str] | None = None) -> Panel:
     """Parse comma-separated ``role:provider[:model]`` entries."""
     factories = {
         "openai": openai_judge,
@@ -67,4 +67,4 @@ def build_panel(spec: str, quorum: int | None = None) -> Panel:
         if model is None and provider == "compatible":
             raise ValueError(f"The {provider} provider requires an explicit model in the panel entry.")
         judges.append(factories[provider](role, model))
-    return Panel(judges, quorum=quorum)
+    return Panel(judges, quorum=quorum, required_roles=required_roles)

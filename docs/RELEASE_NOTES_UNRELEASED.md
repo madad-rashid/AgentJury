@@ -10,4 +10,12 @@ Released versions: [v0.5.4](RELEASE_NOTES_v0.5.4.md), [v0.5.3](RELEASE_NOTES_v0.
 
 ## Changes since 0.5.4
 
-None yet.
+- New `--require ROLE` option on `review` and `change prepare` (repeatable),
+  and `required_roles` on `Panel` and `aggregate`. A verdict that would be
+  `verified` becomes `needs_revision` when a required role's reviewer voted
+  revise with a major or blocking finding, and `insufficient_jury` when no
+  reviewer in a required role voted. Required roles are off by default, never
+  make a verdict more favourable and never produce `blocked`. Verdicts record
+  `required_roles` and `required_unmet`; older verdicts load with both empty.
+  A change review's preview shows the required roles, and they are part of its
+  payload digest only when used, so earlier digests are unchanged.

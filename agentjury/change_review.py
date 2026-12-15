@@ -111,6 +111,7 @@ class ChangeBundle(BaseModel):
     roles: dict[str, str]
     destinations: list[Destination]
     max_attempts: int
+    required_roles: list[str] = []
     payload_digest: str
 
     @property
@@ -198,10 +199,17 @@ def build_panel(spec: str, quorum: int | None = None) -> Panel:
     return panel_config.build_panel(spec, quorum=quorum)
 
 
-def _panel(spec: str, quorum: int | None, roles: dict[str, str]) -> Panel:
+def _panel(spec: str, quorum: int | None, roles: dict[str, str],
+           required: list[str] | None = None) -> Panel:
     try:
         register_roles(roles)
-        return build_panel(spec, quorum)
+        panel = build_panel(spec, quorum)
+        wanted = list(dict.fromkeys(required or []))
+        absent = [role for role in wanted if role not in {judge.role for judge in panel.judges}]
+        if absent:
+            raise ValueError(f"Required role(s) not on the panel: {', '.join(absent)}.")
+        panel.required_roles = wanted
+        return panel
     except ValueError as exc:
         raise ChangeError(f"Invalid reviewer panel: {exc}") from None
     except ImportError as exc:
@@ -236,7 +244,8 @@ def destinations(panel: Panel) -> list[Destination]:
     ]
 
 
-def payload_digest(request: ReviewRequest, reviewers: list[Destination], quorum: int) -> str:
+def payload_digest(request: ReviewRequest, reviewers: list[Destination], quorum: int,
+                   required: list[str] | None = None) -> str:
     """SHA-256 of what every reviewer receives and of who receives it."""
     material = {
         "kind": "agentjury.change.payload",
@@ -248,6 +257,8 @@ def payload_digest(request: ReviewRequest, reviewers: list[Destination], quorum:
         "record": {"task_type": request.task_type, "domain": request.domain,
                    "producer": request.producer.model_dump(mode="json")},
     }
+    if required:  # absent when unused, so earlier digests are unchanged
+        material["required_roles"] = list(required)
     encoded = json.dumps(material, sort_keys=True, ensure_ascii=True).encode("ascii")
     return hashlib.sha256(encoded).hexdigest()
 
@@ -431,6 +442,8 @@ def preview_markdown(bundle: ChangeBundle) -> str:
           for d in bundle.destinations),
         "",
         f"Quorum {bundle.quorum}; at most {bundle.max_attempts} provider requests including retries.",
+        *([f"Required for a verified verdict: {', '.join(_esc(r) for r in bundle.required_roles)}."]
+          if bundle.required_roles else []),
         "",
         "## Files",
         "",
@@ -465,6 +478,8 @@ def manifest_lines(bundle: ChangeBundle, preview: Path, cwd: Path, warnings: lis
         f"at most {bundle.max_attempts} provider requests):",
         *(f"  {_esc(d.judge):<26} {_esc(d.route):<11} {_esc(d.model):<24} {_esc(d.host or 'SDK default endpoint')}"
           for d in bundle.destinations),
+        *([f"Required for a verified verdict: {', '.join(_esc(r) for r in bundle.required_roles)}."]
+          if bundle.required_roles else []),
         "Each reviewer receives its role's AgentJury system prompt and the same user prompt.",
         "",
         f"Change: working tree against {_esc(snapshot.base)} ({snapshot.base_commit[:12]})",
@@ -606,14 +621,15 @@ def cmd_prepare(args: argparse.Namespace) -> int:
         if args.panel is None:
             args.panel, _ = panel_config.default_panel(
                 "AGENTJURY_CHANGE_PANEL", DEFAULT_CHANGE_PANEL, ("correctness", "security"))
-        panel = _panel(args.panel, args.quorum, roles)
+        panel = _panel(args.panel, args.quorum, roles, args.require)
         reviewers = destinations(panel)
         bundle = ChangeBundle(
             agentjury_version=__version__, created_at=_now(), request=request, snapshot=snapshot,
             task_file=task_source, test_log=log, allowed_secrets=sorted(m.id for m in matches if m.id in allowed),
             panel=args.panel, quorum=panel.quorum, roles={j.role: ROLES[j.role] for j in panel.judges},
             destinations=reviewers, max_attempts=sum(2 * (j.retries + 1) for j in panel.judges),
-            payload_digest=payload_digest(request, reviewers, panel.quorum),
+            required_roles=panel.required_roles,
+            payload_digest=payload_digest(request, reviewers, panel.quorum, panel.required_roles),
         )
         warnings = _ensure_state(root)
         folder = pending_dir(root, request.request_id)
@@ -641,7 +657,8 @@ def cmd_prepare(args: argparse.Namespace) -> int:
 def _verify(args: argparse.Namespace, root: Path, bundle: ChangeBundle) -> Panel:
     if args.confirm.strip().lower() != bundle.confirm_code:
         raise ChangeError("The confirmation code does not match this prepared review.")
-    if payload_digest(bundle.request, bundle.destinations, bundle.quorum) != bundle.payload_digest:
+    if payload_digest(bundle.request, bundle.destinations, bundle.quorum,
+                      bundle.required_roles) != bundle.payload_digest:
         raise ChangeError("The prepared review was edited after its preview. Prepare it again.")
     changed = changed_since(root, bundle.snapshot)
     if changed:
@@ -652,7 +669,7 @@ def _verify(args: argparse.Namespace, root: Path, bundle: ChangeBundle) -> Panel
             if review.bundle.payload_digest == bundle.payload_digest:
                 raise ChangeError(f"An identical review was already sent as run {review.run_id}. "
                                   "Use --allow-repeat to send it again.")
-    panel = _panel(bundle.panel, bundle.quorum, bundle.roles)
+    panel = _panel(bundle.panel, bundle.quorum, bundle.roles, bundle.required_roles)
     if destinations(panel) != bundle.destinations or panel.quorum != bundle.quorum:
         raise ChangeError("The reviewer configuration changed after the preview (panel, roles, models, "
                           "endpoints or settings). Prepare the review again.")
@@ -845,6 +862,8 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
     p.add_argument("--roles", default=os.environ.get("AGENTJURY_ROLES"),
                    help="JSON file of extra roles; the packaged correctness, security and tests roles are always available.")
     p.add_argument("--quorum", type=int, help="Minimum judges that must vote (default: majority).")
+    p.add_argument("--require", action="append", default=[], metavar="ROLE",
+                   help="Role that must be satisfied for a verified verdict; repeatable (see `agentjury review --help`).")
     p.add_argument("--allow-secret", action="append", default=[], metavar="ID",
                    help="Accept one reported secret-scan match by its ID for this preparation; repeatable.")
     p.add_argument("--task-type", default="code_change", help="Kind of work recorded on the verdict (default: code_change).")

@@ -31,6 +31,10 @@ def verdict_lines(
         providers = len({r.provider for r in verdict.reviews if r.vote != "abstain"})
         lines.append(f"Insufficient jury: {voters} of {verdict.requested} judges voted (quorum {verdict.quorum}), "
                      f"from {providers} provider(s). No verdict.")
+    if verdict.required_unmet:
+        lines.append("Required reviewer not satisfied: "
+                     + "; ".join(escape_controls(item) for item in verdict.required_unmet)
+                     + ". The result cannot be verified.")
     if coverage:
         lines.append(coverage)
     if verdict.local_signals:
