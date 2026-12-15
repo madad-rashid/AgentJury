@@ -149,7 +149,8 @@ requires at least one finding. These excerpts show where a claim came from;
 they do not by themselves prove that your interpretation is correct.
 Keep each excerpt within 240 characters after whitespace normalization.
 Checking tolerates only collapsed whitespace, curly versus straight quotes,
-en/em dashes versus hyphens, and Unicode NFKC differences.
+en/em dashes versus hyphens, Unicode NFKC differences, and, in a unified diff,
+the leading +, - or space of each line, so an excerpt may span several lines.
 
 Respond with ONLY a JSON object, no prose before or after, in exactly this shape:
 {{

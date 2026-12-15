@@ -23,9 +23,36 @@ def _normalize(value: str) -> str:
     return " ".join(unicodedata.normalize("NFKC", value).translate(TYPOGRAPHY).split())
 
 
+def _strip_diff_markers(value: str) -> str:
+    """Drop the one-character +/-/space prefix from unified-diff body lines.
+
+    A reviewer quoting a passage that spans several diff lines naturally leaves
+    out the line markers. The quote must still appear literally once they are
+    removed, so this forgives only the diff layout, never the wording.
+    """
+    lines = []
+    for line in value.splitlines():
+        if line[:1] in ("+", "-", " ") and not line.startswith(("+++ ", "--- ")):
+            line = line[1:]
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def _is_diff(value: str) -> bool:
+    return value.startswith("@@ ") or "\n@@ " in value
+
+
+def _found(quote: str, source: str) -> bool:
+    if _normalize(quote) in _normalize(source):
+        return True
+    if not _is_diff(source):
+        return False
+    return _normalize(_strip_diff_markers(quote)) in _normalize(_strip_diff_markers(source))
+
+
 def _valid_quote(quote: str, source: str) -> bool:
     normalized = _normalize(quote)
-    return bool(normalized) and len(normalized) <= MAX_QUOTE and normalized in _normalize(source)
+    return bool(normalized) and len(normalized) <= MAX_QUOTE and _found(quote, source)
 
 
 class EvidenceFailure(ValueError):
@@ -42,7 +69,7 @@ def _quote_problem(quote: str, source: str) -> str | None:
         return "empty"
     if len(normalized) > MAX_QUOTE:
         return f"too long ({len(normalized)} chars, limit {MAX_QUOTE})"
-    if normalized not in _normalize(source):
+    if not _found(quote, source):
         return f"not found in its source ({len(normalized)} chars)"
     return None
 
