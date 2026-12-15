@@ -381,6 +381,32 @@ The confidence figure is a heuristic index, not a calibrated probability. The pl
 
 Judges treat everything they review as untrusted data. Instructions hidden inside an agent output are treated as content, not reviewer instructions. `tests/test_adversarial_live.py` attacks the jury with `examples/injected_output.md`; run it with `AGENTJURY_LIVE=1`.
 
+## Cost and a monthly budget
+
+When a provider reports what a review cost, AgentJury records it on the review
+and prints the total under the verdict. OpenRouter reports the amount charged
+with every reply. Native OpenAI and Anthropic replies and local models report
+no cost, and AgentJury does not estimate one, so those reviews show as
+unreported.
+
+```bash
+agentjury spend              # this calendar month (UTC), by model and by day
+agentjury spend --days 7 --json
+agentjury review task.md output.md --budget 5
+agentjury change send ID --confirm CODE --budget 5
+```
+
+`--budget` (or `AGENTJURY_BUDGET_USD`) refuses to send, with exit code 6, once
+the reported cost recorded this month in the verdict directory has reached the
+amount. It is a guard, not a hard cap:
+
+- it counts only verdicts saved in that directory, so `--no-save` runs and
+  other directories or machines are not counted;
+- reviewers that failed, and providers that report no cost, add nothing;
+- it is checked before a review starts, so one review can go past it.
+
+For a hard limit, also set a credit limit on the API key at your provider.
+
 ## Adjudication
 
 Reputation is designed to come from human grading of individual findings, not from treating an entire review as one correct or incorrect event.
@@ -543,6 +569,7 @@ not prove interpretation. See [security limits](https://github.com/madad-rashid/
 - [x] Claude Code integration: previewed, user-sent code-change reviews (0.5.1)
 - [x] Grading queue, text-free grade export and descriptive counts; code benchmark pack (0.5.1)
 - [x] GitHub Action: pull request verdict comment and optional failing check
+- [x] Required roles, reported cost, `agentjury spend` and a monthly budget guard
 - [ ] Reviewer reputation by task type, weighted by human agreement over time
 - [ ] Jury diversity weighting from historical disagreement
 - [ ] Calibrated confidence from observed outcomes

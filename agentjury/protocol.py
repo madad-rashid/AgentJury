@@ -204,6 +204,13 @@ class Review(BaseModel):
     latency_ms: int | None = None
     tokens_in: int | None = None
     tokens_out: int | None = None
+    cost: float | None = Field(
+        default=None, ge=0,
+        description=(
+            "Cost the provider reported for this review, including a JSON retry. OpenRouter reports "
+            "credits, priced in US dollars. None when the provider reports no cost; never estimated."
+        ),
+    )
     response_id: str | None = Field(default=None, description="Provider's response ID, for audit.")
 
     human_review: HumanReview | None = None

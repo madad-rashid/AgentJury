@@ -15,6 +15,7 @@ from pathlib import Path
 
 from .protocol import Verdict
 from .reviewer_guard import escape_controls
+from .spend import cost_line
 
 MARKER = "<!-- agentjury-verdict -->"
 HEADLINE = {
@@ -50,6 +51,9 @@ def verdict_markdown(verdict: Verdict) -> str:
         f"consensus {verdict.consensus:.0%} · {verdict.responded} of {verdict.requested} reviewers responded",
         "",
     ]
+    cost = cost_line(verdict)
+    if cost:
+        lines += [cost[0].upper() + cost[1:] + ".", ""]
     if verdict.status == "insufficient_jury":
         lines += [f"Fewer than {verdict.quorum} reviewers voted, so there is no verdict. "
                   "This is not an approval.", ""]

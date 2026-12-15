@@ -29,3 +29,16 @@ Released versions: [v0.5.4](RELEASE_NOTES_v0.5.4.md), [v0.5.3](RELEASE_NOTES_v0.
   payload digest only when used, so earlier digests are unchanged.
   The GitHub Action takes the same roles in its `require` input, and the pull
   request comment names any required reviewer that was not satisfied.
+- Reported cost. A review records the cost its provider reported (`cost` on
+  each review; OpenRouter reports it, native OpenAI, Anthropic and local
+  routes do not, and nothing is estimated). The verdict display and the pull
+  request comment show the total and how many reviewers reported one. Older
+  verdicts load with no cost.
+- New `agentjury spend` command: reported cost from saved verdicts for the
+  current calendar month or `--days N`, by model and by day, with `--json`.
+- New `--budget USD` option on `review` and `change send` (default
+  `AGENTJURY_BUDGET_USD`). When the reported cost recorded this month in the
+  verdict directory has reached the budget, nothing is sent and the exit code
+  is 6. It counts only saved verdicts in that directory, ignores failed
+  reviewers and providers that report no cost, and is checked before sending,
+  so one review can go past it.

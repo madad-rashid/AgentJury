@@ -10,6 +10,7 @@ from __future__ import annotations
 from .judges.evidence import _normalize
 from .protocol import Verdict
 from .reviewer_guard import escape_controls
+from .spend import cost_line
 
 SEVERITY_MARK = {"minor": "-", "major": "!", "blocking": "X"}
 ARROW = {"approve": "▲", "revise": "▼", "abstain": "–"}
@@ -31,6 +32,9 @@ def verdict_lines(
         providers = len({r.provider for r in verdict.reviews if r.vote != "abstain"})
         lines.append(f"Insufficient jury: {voters} of {verdict.requested} judges voted (quorum {verdict.quorum}), "
                      f"from {providers} provider(s). No verdict.")
+    cost = cost_line(verdict)
+    if cost:
+        lines.append(cost)
     if verdict.required_unmet:
         lines.append("Required reviewer not satisfied: "
                      + "; ".join(escape_controls(item) for item in verdict.required_unmet)

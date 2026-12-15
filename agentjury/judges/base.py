@@ -278,6 +278,7 @@ class Completion:
     text: str
     tokens_in: int | None = None
     tokens_out: int | None = None
+    cost: float | None = None
     response_id: str | None = None
     observed_model: str | None = None
 
@@ -373,6 +374,7 @@ class Judge(ABC):
         user = build_user_prompt(request)
         completion = self._complete_with_retry(self.system_prompt, user)
         tokens_in, tokens_out = completion.tokens_in, completion.tokens_out
+        cost = completion.cost
 
         phase = "initial opinion"
         try:
@@ -392,6 +394,8 @@ class Judge(ABC):
                 raise ValueError("Judge returned unreadable JSON after JSON retry.") from None
             tokens_in = (tokens_in or 0) + (completion.tokens_in or 0)
             tokens_out = (tokens_out or 0) + (completion.tokens_out or 0)
+            if cost is not None or completion.cost is not None:
+                cost = (cost or 0.0) + (completion.cost or 0.0)
 
         kept = list(opinion.findings)
         dropped = 0
@@ -462,5 +466,6 @@ class Judge(ABC):
             latency_ms=latency_ms,
             tokens_in=tokens_in,
             tokens_out=tokens_out,
+            cost=cost,
             response_id=completion.response_id,
         )
