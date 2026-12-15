@@ -69,3 +69,5 @@ Released versions: [v0.5.4](RELEASE_NOTES_v0.5.4.md), [v0.5.3](RELEASE_NOTES_v0.
 - New [benchmark plan](BENCHMARK_PLAN.md): the questions, hypotheses, case
   mix, labelling rules and decisions for the public benchmark, written before
   any run.
+- [Labelling guide](LABELLING_GUIDE.md) for benchmark graders, and
+  `benchmarks/pilot.json`: 20 synthetic schema-2 cases for the pilot run.

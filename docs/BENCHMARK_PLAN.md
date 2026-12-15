@@ -60,7 +60,8 @@ Target: 150 cases.
 ### Labelling
 
 - Every real case is labelled independently by two people (`labels`), who
-  do not see each other's label or any reviewer output first.
+  do not see each other's label or any reviewer output first, following the
+  [labelling guide](LABELLING_GUIDE.md).
 - The case `label` is the agreed label after discussion. Cases the two
   graders still disagree on are moved to a separate "hard" file and reported
   apart from the main results.
@@ -97,7 +98,7 @@ request that starts the run and recorded in the report.
 
 ## Cost and running order
 
-1. **Pilot:** 10 cases from the dev split, all configurations, `--repeats 2`.
+1. **Pilot:** the 20 cases in [`benchmarks/pilot.json`](../benchmarks/pilot.json), all configurations, `--repeats 2`.
    Use the reported cost (`Review.cost`, `agentjury spend`) to project the full
    run, and set the budget about 20% above the projection.
 2. **Full run** on all cases, resumed under `--max-calls` caps.

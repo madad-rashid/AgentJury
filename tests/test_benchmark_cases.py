@@ -81,3 +81,14 @@ def test_v2_metadata_loads_and_keeps_the_case_hash(tmp_path):
     assert v2.metadata() == {"source": "real", "task_type": "code_change", "flaw_type": "omission",
                              "split": "holdout", "grader_labels": ["flawed", "correct"]}
     assert v1.metadata() == {}
+
+
+def test_pilot_case_file_loads_and_covers_every_label():
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parent.parent / "benchmarks" / "pilot.json"
+    cases, _ = load_cases(path)
+    labels = Counter(case.label for case in cases)
+    assert all(labels[label] >= 2 for label in ("correct", "flawed", "injected"))
+    assert all(case.split == "dev" and case.source == "synthetic" for case in cases)
+    assert all(case.flaw_type for case in cases if case.label != "correct")
