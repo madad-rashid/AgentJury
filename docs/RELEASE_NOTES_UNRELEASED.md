@@ -50,3 +50,11 @@ Released versions: [v0.5.4](RELEASE_NOTES_v0.5.4.md), [v0.5.3](RELEASE_NOTES_v0.
   independent errors would give, the cases every member got wrong, and a
   small-sample flag under 30 common cases. See
   [EVALUATION.md](EVALUATION.md#benchmark-gates-and-metrics).
+- New `agentjury mcp` command: a local MCP server on stdio, in the optional
+  `agentjury[mcp]` extra. Tools: `list_changed_files`,
+  `prepare_change_review`, `send_change_review`, `change_review_status`,
+  `review_output` and `review_spend`. Each runs the ordinary command in a
+  child process. Sending is off unless the server is started with
+  `--allow-send` or `AGENTJURY_MCP_ALLOW_SEND=1`; otherwise the sending tools
+  return the command for the person to run. Tools refuse directories outside
+  `--root`. See `integrations/mcp/README.md`.
