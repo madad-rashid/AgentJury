@@ -58,6 +58,14 @@ Released versions: [v0.5.4](RELEASE_NOTES_v0.5.4.md), [v0.5.3](RELEASE_NOTES_v0.
   `--allow-send` or `AGENTJURY_MCP_ALLOW_SEND=1`; otherwise the sending tools
   return the command for the person to run. Tools refuse directories outside
   `--root`. See `integrations/mcp/README.md`.
+- New `agentjury rereview RUN TASK OUTPUT` command. It reviews a revised
+  output with the earlier run's findings added to the context as untrusted
+  claims, most severe first, at most 20. `--scope full` (default) reviews the
+  whole output; `--scope findings` only asks whether the earlier findings
+  still apply. Findings a person graded `wrong` are left out, and no model is
+  asked to break a tie. The new verdict records `parent_run_id`,
+  `rereview_scope` and `carried_findings`; older verdicts load without them.
+  Reviewers in a re-review are not blind to the earlier findings.
 - Benchmark case files may use `schema_version` `2`, which adds optional
   `source`, `task_type`, `flaw_type`, `split` and per-grader `labels`. These
   fields do not change the case hash. Version 1 files load as before.
