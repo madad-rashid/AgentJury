@@ -86,6 +86,7 @@ Ollama: see [one key or a local model](https://github.com/madad-rashid/AgentJury
 | Check a fix against the earlier findings | [Re-review](https://github.com/madad-rashid/AgentJury/blob/main/docs/REFERENCE.md#re-review-after-a-fix) |
 | Stop a majority overruling a specialist | [Required roles](https://github.com/madad-rashid/AgentJury/blob/main/docs/REFERENCE.md#how-a-verdict-is-reached) |
 | See reported cost and set a monthly budget guard | [Cost](https://github.com/madad-rashid/AgentJury/blob/main/docs/REFERENCE.md#cost-and-a-monthly-budget) |
+| Review Word and PDF files, check written-out arithmetic, share an HTML report, check your setup, retry an unreachable reviewer (on `main`, not released yet) | [Documents and tools](https://github.com/madad-rashid/AgentJury/blob/main/docs/REFERENCE.md#word-and-pdf-files-setup-check-and-a-report-to-share) |
 | Grade findings as right or wrong | [Adjudication](https://github.com/madad-rashid/AgentJury/blob/main/docs/REFERENCE.md#adjudication) |
 | Compare panels on labelled cases | [Benchmark](https://github.com/madad-rashid/AgentJury/blob/main/docs/REFERENCE.md#compare-free-juries) |
 | Add your own reviewer roles | [Custom roles](https://github.com/madad-rashid/AgentJury/blob/main/docs/REFERENCE.md#custom-roles) |
@@ -212,6 +213,7 @@ Open an issue at <https://github.com/madad-rashid/AgentJury/issues>. Please do n
 - [x] Required roles, reported cost, `agentjury spend` and a monthly budget guard
 - [x] MCP server for agent hosts, with sending off by default
 - [x] `agentjury rereview`: check a revised output against earlier findings
+- [x] Word and PDF input, arithmetic check, HTML report, setup check, retry of unreachable reviewers (unreleased)
 - [ ] Public benchmark results
 - [ ] Reviewer reputation by task type, weighted by human agreement over time
 - [ ] Jury diversity weighting from historical disagreement

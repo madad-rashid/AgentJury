@@ -348,6 +348,36 @@ amount. It is a guard, not a hard cap:
 
 For a hard limit, also set a credit limit on the API key at your provider.
 
+## Word and PDF files, setup check and a report to share
+
+These commands are on `main` and not in a release yet.
+
+```bash
+agentjury doctor                         # check keys, panel and folders; sends nothing
+agentjury review task.md brief.docx      # TASK, OUTPUT and --context may be text, .docx or .pdf
+agentjury check brief.docx               # check written-out arithmetic; no AI, sends nothing
+agentjury report RUN --title "Fee brief" # save the verdict as an HTML page to read or print
+agentjury retry RUN task.md brief.docx   # ask only a reviewer that could not be reached
+```
+
+Word files need nothing extra; PDFs need `pypdf`, included in `[all]` and
+`[documents]`. Files are read as text on your machine. Images, charts, comments,
+headers and footers are not reviewed, and AgentJury prints what it left out.
+Scanned PDFs need text recognition first.
+
+`check` recalculates equations such as `70 × 49,500 = 3,465,000`, percentage
+changes such as `45,000 → 49,500 (+10%)`, and "Change" columns and "Total" rows
+in tables. It skips anything ambiguous and cannot judge a figure whose
+calculation is not written out, so a clean result does not mean the numbers are
+right. `review` prints any mismatch under the verdict without changing it.
+
+`retry` works only when the reviewer never answered, for example after a rate
+limit or an outage. A reviewer whose reply was rejected is not asked again,
+because that reply may have held a concern. The text, context and panel must be
+the same as in the first run. The saved run is updated in place, keeps its
+grades and records the retry. It does not cover code-change reviews or
+re-reviews.
+
 ## Adjudication
 
 Reputation is designed to come from human grading of individual findings, not from treating an entire review as one correct or incorrect event.

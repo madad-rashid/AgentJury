@@ -222,6 +222,25 @@ class Review(BaseModel):
         return self
 
 
+class FailedReviewer(BaseModel):
+    """A reviewer that returned no usable review, and whether it had answered at all."""
+
+    config_id: str
+    error: str = Field(description="The matching entry in `Verdict.errors`.")
+    replied: bool = Field(description=(
+        "True when the provider returned a reply that could not be used. Such a reviewer is not "
+        "asked again in the same run, because its unusable reply may have held a concern."
+    ))
+
+
+class RetryRecord(BaseModel):
+    """One `agentjury retry` of reviewers that never answered."""
+
+    at: datetime = Field(default_factory=_now)
+    config_ids: list[str]
+    previous_status: str
+
+
 class LocalSignal(BaseModel):
     """A deterministic warning about instructions aimed at jury reviewers."""
 
@@ -282,6 +301,12 @@ class Verdict(BaseModel):
     errors: list[str] = Field(
         default_factory=list, description="Judges that failed to return a review, with the reason."
     )
+    failed_reviewers: list[FailedReviewer] = Field(
+        default_factory=list, description="The reviewers behind `errors`, and whether each can be retried.")
+    request_digest: str | None = Field(
+        default=None, description="Hash of the reviewed material, so a retry covers exactly the same text.")
+    retries: list[RetryRecord] = Field(
+        default_factory=list, description="Times unreachable reviewers were asked again for this run.")
     required_roles: list[str] = Field(
         default_factory=list,
         description="Roles the caller marked as required for a verified verdict.",

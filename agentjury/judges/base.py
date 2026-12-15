@@ -384,7 +384,11 @@ class Judge(ABC):
         except ValueError:
             # Syntax recovery cannot certify an evidence-invalid opinion.
             repair = user + "\n\n" + REPAIR_TEMPLATE
-            completion = self._complete_with_retry(self.system_prompt, repair)
+            try:
+                completion = self._complete_with_retry(self.system_prompt, repair)
+            except Exception as exc:
+                exc.agentjury_replied = True  # an unreadable reply came first
+                raise
             phase = "JSON retry"
             try:
                 opinion = parse_opinion(completion.text)
