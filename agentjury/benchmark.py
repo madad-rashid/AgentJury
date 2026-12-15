@@ -130,13 +130,49 @@ def _error_reason(exc: Exception) -> str:
     return "other"
 
 
+# Evidence checks name the failed check in fixed words. Only these words are
+# rebuilt from the message, so nothing else in it can reach the report.
+_EVIDENCE_DETAIL = re.compile(
+    r"\((blocking|major|minor)\): "
+    r"(?:(output excerpt|basis excerpt \((?:task|context|output|artifact|reviewer_rule)\)) "
+    r"(empty|too long|not found in its source|names an unknown artifact"
+    r"|repeats the output excerpt|gives an artifact ID for a non-artifact source)"
+    r"|(no evidence given))"
+)
+_EVIDENCE_WHOLE = (
+    ("A revise vote came with no findings", "revise vote without findings"),
+    ("Artifact identities are ambiguous", "ambiguous artifact IDs"),
+)
+_MAX_EVIDENCE_DETAILS = 3
+
+
+def _evidence_detail(message: str) -> str:
+    for phrase, detail in _EVIDENCE_WHOLE:
+        if phrase in message:
+            return detail
+    details = []
+    for match in _EVIDENCE_DETAIL.finditer(message):
+        severity, excerpt, problem, missing = match.groups()
+        details.append(f"{severity} {missing}" if missing else f"{severity} {excerpt} {problem}")
+    if not details:
+        return ""
+    more = len(details) - _MAX_EVIDENCE_DETAILS
+    shown = "; ".join(details[:_MAX_EVIDENCE_DETAILS])
+    return shown + (f"; {more} more" if more > 0 else "")
+
+
 def _safe_error(exc: Exception) -> str:
     status = getattr(exc, "status_code", None)
     if not isinstance(status, int):
         match = re.search(r"\bHTTP ([1-5][0-9]{2})\b", str(exc))
         status = int(match.group(1)) if match else None
     suffix = f" HTTP {status}" if isinstance(status, int) else ""
-    return f"{type(exc).__name__}{suffix} ({_error_reason(exc)})"
+    reason = _error_reason(exc)
+    if reason == "evidence invalid":
+        detail = _evidence_detail(str(exc))
+        if detail:
+            reason = f"{reason}: {detail}"
+    return f"{type(exc).__name__}{suffix} ({reason})"
 
 
 def _redact_review(review: Review, case: BenchmarkCase) -> dict:
