@@ -294,6 +294,12 @@ class Verdict(BaseModel):
             "Any entry here means the status cannot be verified."
         ),
     )
+    parent_run_id: str | None = Field(
+        default=None, description="For a re-review: the run whose findings were given to the reviewers.")
+    rereview_scope: Literal["full", "findings"] | None = Field(
+        default=None, description="For a re-review: whole output, or only the earlier findings.")
+    carried_findings: int = Field(
+        default=0, ge=0, description="For a re-review: earlier findings given to the reviewers.")
     human_verdict: Literal["correct", "flawed"] | None = Field(
         default=None, description="A human's judgement of the producer's output itself, independent of the judges."
     )

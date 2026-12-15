@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from .judges.evidence import _normalize
 from .protocol import Verdict
+from .rereview import summary_line
 from .reviewer_guard import escape_controls
 from .spend import cost_line
 
@@ -32,6 +33,9 @@ def verdict_lines(
         providers = len({r.provider for r in verdict.reviews if r.vote != "abstain"})
         lines.append(f"Insufficient jury: {voters} of {verdict.requested} judges voted (quorum {verdict.quorum}), "
                      f"from {providers} provider(s). No verdict.")
+    parent = summary_line(verdict)
+    if parent:
+        lines.append(parent)
     cost = cost_line(verdict)
     if cost:
         lines.append(cost)

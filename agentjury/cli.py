@@ -98,12 +98,38 @@ def _load_roles_or_exit(path: str) -> None:
 
 
 def cmd_review(args: argparse.Namespace) -> int:
+    return _review(args, read(args.context) if args.context else None)
+
+
+def cmd_rereview(args: argparse.Namespace) -> int:
+    from . import rereview
+    _, prior = load_verdict(args)
+    carried = rereview.carried_findings(prior, args.scope)
+    if not carried.count:
+        why = (f"all {carried.disputed} were graded wrong" if carried.disputed else "it has none")
+        sys.exit(f"Run {prior.run_id} has no findings to re-review ({why}). Use `agentjury review` instead.")
+    note = f"Re-review of run {prior.run_id}: giving {carried.count} earlier finding(s) to the reviewers"
+    if carried.disputed:
+        note += f"; {carried.disputed} graded wrong left out"
+    if carried.omitted:
+        note += f"; {carried.omitted} over the limit of {rereview.MAX_CARRIED} left out"
+    print(note + ".", file=sys.stderr)
+    context = rereview.with_carried(read(args.context) if args.context else None, carried)
+
+    def link(verdict: Verdict) -> None:
+        verdict.parent_run_id = prior.run_id
+        verdict.rereview_scope = args.scope
+        verdict.carried_findings = carried.count
+    return _review(args, context, link)
+
+
+def _review(args: argparse.Namespace, context: str | None, finish=None) -> int:
     if args.roles:
         _load_roles_or_exit(args.roles)
     request = ReviewRequest(
         task=read(args.task),
         output=read(args.output),
-        context=read(args.context) if args.context else None,
+        context=context,
         task_type=args.task_type,
         domain=args.domain,
         producer=Producer(
@@ -129,11 +155,16 @@ def cmd_review(args: argparse.Namespace) -> int:
     panel = (build_panel(spec, quorum=args.quorum, required_roles=args.require) if args.require
              else build_panel(spec, quorum=args.quorum))
     verdict = panel.review(request)
+    if finish:
+        finish(verdict)
 
     if args.json:
         print(verdict.model_dump_json(indent=2))
     else:
         print_verdict(verdict)
+        if finish and verdict.status != "verified":
+            print("\nIf you think a finding is wrong, grade it with `agentjury adjudicate`; "
+                  "a finding graded wrong is left out of the next re-review.")
 
     if not args.no_save:
         path = save(verdict, verdict_dir(args))
@@ -550,34 +581,41 @@ def main(argv: list[str] | None = None) -> int:
                         version=f"agentjury {__version__} (schema {SCHEMA_VERSION})")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p = sub.add_parser("review", help="Review an agent's output with a panel of judges.")
-    p.add_argument("task", help="File containing the task the agent was given.")
-    p.add_argument("output", help="File containing the agent's output, or - for stdin.")
-    p.add_argument("--context", help="File with background the judges should know.")
-    p.add_argument("--panel",
-                   help=f"role:provider[:model] entries, comma-separated (default: $AGENTJURY_PANEL, "
-                        f"else {DEFAULT_PANEL}, else a two-vendor OpenRouter panel when only "
-                        "OPENROUTER_API_KEY is set)")
-    p.add_argument("--roles", default=os.environ.get("AGENTJURY_ROLES"),
-                   help="JSON file of extra roles {name: description}, e.g. a domain expert.")
-    p.add_argument("--quorum", type=int, help="Minimum judges that must respond (default: majority).")
-    p.add_argument("--require", action="append", default=[], metavar="ROLE",
-                   help="Role that must be satisfied for a verified verdict; repeatable. If its reviewer "
-                        "does not vote there is no verdict, and if it votes revise with a major or "
-                        "blocking finding the result is needs_revision, whatever the majority says.")
-    p.add_argument("--task-type", help="Kind of work, e.g. financial_analysis, code_review, summary.")
-    p.add_argument("--domain", help="Subject area, e.g. private_credit, python.")
-    p.add_argument("--agent", help="Name of the agent that did the work.")
-    p.add_argument("--framework", help="Framework the agent runs on, e.g. hermes.")
-    p.add_argument("--producer-provider", help="Provider of the model that did the work, e.g. anthropic.")
-    p.add_argument("--producer-model", help="Model that did the work, e.g. claude-fable-5-1.")
-    p.add_argument("--budget", default=os.environ.get("AGENTJURY_BUDGET_USD"), metavar="USD",
-                   help="Refuse to send when this month's reported cost in the verdict directory has "
-                        "reached this amount (default: $AGENTJURY_BUDGET_USD). Checked before sending.")
-    p.add_argument("--json", action="store_true", help="Print the full verdict as JSON.")
-    p.add_argument("--no-save", action="store_true", help="Do not write the verdict to .agentjury/.")
-    p.add_argument("--dir", help="Verdict directory (default: $AGENTJURY_VERDICT_DIR or .agentjury/verdicts).")
-    p.set_defaults(func=cmd_review)
+    review_parser = sub.add_parser("review", help="Review an agent's output with a panel of judges.")
+    review_parser.set_defaults(func=cmd_review)
+    again = sub.add_parser("rereview", help="Review a revised output against the findings of an earlier run.")
+    again.add_argument("request_id", metavar="RUN", help="Earlier verdict: request_id, a unique fragment, or a file path.")
+    again.add_argument("--scope", choices=["full", "findings"], default="full",
+                       help="full: review the whole revised output and the earlier findings (default). "
+                            "findings: only check whether the earlier findings still apply.")
+    again.set_defaults(func=cmd_rereview)
+    for p in (review_parser, again):
+        p.add_argument("task", help="File containing the task the agent was given.")
+        p.add_argument("output", help="File containing the agent's output, or - for stdin.")
+        p.add_argument("--context", help="File with background the judges should know.")
+        p.add_argument("--panel",
+                       help=f"role:provider[:model] entries, comma-separated (default: $AGENTJURY_PANEL, "
+                            f"else {DEFAULT_PANEL}, else a two-vendor OpenRouter panel when only "
+                            "OPENROUTER_API_KEY is set)")
+        p.add_argument("--roles", default=os.environ.get("AGENTJURY_ROLES"),
+                       help="JSON file of extra roles {name: description}, e.g. a domain expert.")
+        p.add_argument("--quorum", type=int, help="Minimum judges that must respond (default: majority).")
+        p.add_argument("--require", action="append", default=[], metavar="ROLE",
+                       help="Role that must be satisfied for a verified verdict; repeatable. If its reviewer "
+                            "does not vote there is no verdict, and if it votes revise with a major or "
+                            "blocking finding the result is needs_revision, whatever the majority says.")
+        p.add_argument("--task-type", help="Kind of work, e.g. financial_analysis, code_review, summary.")
+        p.add_argument("--domain", help="Subject area, e.g. private_credit, python.")
+        p.add_argument("--agent", help="Name of the agent that did the work.")
+        p.add_argument("--framework", help="Framework the agent runs on, e.g. hermes.")
+        p.add_argument("--producer-provider", help="Provider of the model that did the work, e.g. anthropic.")
+        p.add_argument("--producer-model", help="Model that did the work, e.g. claude-fable-5-1.")
+        p.add_argument("--budget", default=os.environ.get("AGENTJURY_BUDGET_USD"), metavar="USD",
+                       help="Refuse to send when this month's reported cost in the verdict directory has "
+                            "reached this amount (default: $AGENTJURY_BUDGET_USD). Checked before sending.")
+        p.add_argument("--json", action="store_true", help="Print the full verdict as JSON.")
+        p.add_argument("--no-save", action="store_true", help="Do not write the verdict to .agentjury/.")
+        p.add_argument("--dir", help="Verdict directory (default: $AGENTJURY_VERDICT_DIR or .agentjury/verdicts).")
 
     sp = sub.add_parser("spend", help="Show reported review cost from saved verdicts.")
     sp.add_argument("--days", type=int, help="Look back this many days (default: the current calendar month, UTC).")
