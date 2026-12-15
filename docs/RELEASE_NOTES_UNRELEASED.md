@@ -10,6 +10,5 @@ Released versions: [v0.5.5](RELEASE_NOTES_v0.5.5.md), [v0.5.4](RELEASE_NOTES_v0.
 
 ## Changes since 0.5.5
 
-None yet.
 - `benchmarks/synthetic.json`: 40 synthetic schema-2 dev cases for the public
   benchmark, across code changes and written answers and every flaw type.
