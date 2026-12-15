@@ -1,0 +1,117 @@
+name: AgentJury change review
+description: >
+  Ask independent AI reviewers from different vendors to review a pull
+  request's changes, post the verdict as a comment, and optionally fail the
+  check.
+branding:
+  icon: check-circle
+  color: blue
+
+inputs:
+  task:
+    description: What the change is meant to do. Defaults to the pull request title and description.
+    required: false
+    default: ""
+  base:
+    description: Commit to compare with. Defaults to the pull request's base commit.
+    required: false
+    default: ""
+  paths:
+    description: Files or directories to review, one per line. Defaults to every changed file.
+    required: false
+    default: ""
+  panel:
+    description: >
+      role:provider[:model] entries, comma-separated. Defaults to
+      AGENTJURY_CHANGE_PANEL, else the built-in default for the keys provided.
+    required: false
+    default: ""
+  require:
+    description: >
+      Roles that must be satisfied for a verified result, one per line, for
+      example security. A majority cannot verify over that reviewer's major
+      finding.
+    required: false
+    default: ""
+  fail-on:
+    description: >
+      Which results fail the step: "never", "blocked", "needs_revision"
+      (also fails on blocked), or "no_verdict" (fails on anything but verified).
+    required: false
+    default: blocked
+  comment:
+    description: Post or update one pull request comment with the verdict ("true" or "false").
+    required: false
+    default: "true"
+  version:
+    description: pip requirement for AgentJury.
+    required: false
+    default: "agentjury[all]>=0.5.4,<0.6"
+  github-token:
+    description: Token used to post the comment. Needs pull-requests write permission.
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  status:
+    description: verified, needs_revision, blocked, insufficient_jury, or not_run.
+    value: ${{ steps.review.outputs.status }}
+  verdict-file:
+    description: Path of the verdict JSON, when a review ran.
+    value: ${{ steps.review.outputs.verdict_file }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install AgentJury
+      shell: bash
+      env:
+        AGENTJURY_REQUIREMENT: ${{ inputs.version }}
+      run: python -m pip install --quiet "$AGENTJURY_REQUIREMENT"
+
+    - name: Review the change
+      id: review
+      shell: bash
+      # Every value that comes from the pull request is passed through the
+      # environment, never interpolated into the script.
+      env:
+        INPUT_TASK: ${{ inputs.task }}
+        INPUT_BASE: ${{ inputs.base }}
+        INPUT_PATHS: ${{ inputs.paths }}
+        INPUT_PANEL: ${{ inputs.panel }}
+        INPUT_REQUIRE: ${{ inputs.require }}
+        PR_TITLE: ${{ github.event.pull_request.title }}
+        PR_BODY: ${{ github.event.pull_request.body }}
+        PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      run: bash "$GITHUB_ACTION_PATH/review.sh"
+
+    - name: Comment on the pull request
+      if: ${{ inputs.comment == 'true' && github.event.pull_request.number && steps.review.outputs.comment_file != '' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPO: ${{ github.repository }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        COMMENT_FILE: ${{ steps.review.outputs.comment_file }}
+      run: bash "$GITHUB_ACTION_PATH/comment.sh"
+
+    - name: Apply the fail-on rule
+      shell: bash
+      env:
+        STATUS: ${{ steps.review.outputs.status }}
+        FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        case "$FAIL_ON" in
+          never) fail="" ;;
+          blocked) fail="blocked" ;;
+          needs_revision) fail="blocked needs_revision" ;;
+          no_verdict) fail="blocked needs_revision insufficient_jury not_run" ;;
+          *) echo "::error::Unknown fail-on value: use never, blocked, needs_revision or no_verdict."; exit 2 ;;
+        esac
+        echo "AgentJury status: $STATUS"
+        for bad in $fail; do
+          if [ "$STATUS" = "$bad" ]; then
+            echo "::error::AgentJury result is $STATUS."
+            exit 1
+          fi
+        done

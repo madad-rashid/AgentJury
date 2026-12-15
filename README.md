@@ -466,6 +466,12 @@ Disable feedback for unrelated tasks sharing a session.
 
 See [integrations/hermes/README.md](https://github.com/madad-rashid/AgentJury/blob/main/integrations/hermes/README.md) for installation and configuration.
 
+### GitHub Action
+
+`integrations/github-action/` reviews a pull request's changes, posts the
+verdict as one comment and can fail the check. It needs one
+`OPENROUTER_API_KEY` secret. See the [action instructions](https://github.com/madad-rashid/AgentJury/blob/main/integrations/github-action/README.md).
+
 ### Claude Code
 
 `integrations/claude-code/` is a Claude Code plugin for explicit code-change
@@ -536,6 +542,7 @@ not prove interpretation. See [security limits](https://github.com/madad-rashid/
 - [x] OpenRouter, Ollama, and configurable OpenAI-compatible judge routes
 - [x] Claude Code integration: previewed, user-sent code-change reviews (0.5.1)
 - [x] Grading queue, text-free grade export and descriptive counts; code benchmark pack (0.5.1)
+- [x] GitHub Action: pull request verdict comment and optional failing check
 - [ ] Reviewer reputation by task type, weighted by human agreement over time
 - [ ] Jury diversity weighting from historical disagreement
 - [ ] Calibrated confidence from observed outcomes

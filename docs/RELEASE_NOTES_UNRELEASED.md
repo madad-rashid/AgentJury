@@ -10,6 +10,14 @@ Released versions: [v0.5.4](RELEASE_NOTES_v0.5.4.md), [v0.5.3](RELEASE_NOTES_v0.
 
 ## Changes since 0.5.4
 
+- New GitHub Action in `integrations/github-action/`. It prepares and sends a
+  change review for a pull request, posts or updates one comment with the
+  verdict, writes the job summary, and fails the step according to `fail-on`
+  (`never`, `blocked`, `needs_revision` or `no_verdict`; default `blocked`).
+  Pull request text reaches the scripts only through the environment.
+- `python -m agentjury.ci_comment VERDICT.json` renders a saved verdict as
+  Markdown. Reviewer text is escaped so it cannot add links, HTML, headings or
+  mentions.
 - New `--require ROLE` option on `review` and `change prepare` (repeatable),
   and `required_roles` on `Panel` and `aggregate`. A verdict that would be
   `verified` becomes `needs_revision` when a required role's reviewer voted
@@ -19,3 +27,5 @@ Released versions: [v0.5.4](RELEASE_NOTES_v0.5.4.md), [v0.5.3](RELEASE_NOTES_v0.
   `required_roles` and `required_unmet`; older verdicts load with both empty.
   A change review's preview shows the required roles, and they are part of its
   payload digest only when used, so earlier digests are unchanged.
+  The GitHub Action takes the same roles in its `require` input, and the pull
+  request comment names any required reviewer that was not satisfied.
