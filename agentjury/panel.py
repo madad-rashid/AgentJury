@@ -21,8 +21,16 @@ from .protocol import ArtifactCoverage, FailedReviewer, RetryRecord, Review, Rev
 
 
 # Error types adapters raise about a reply, as opposed to failing to get one.
-_REPLY_ERRORS = {"ValueError", "JSONDecodeError", "TypeError", "KeyError", "AttributeError", "IndexError",
-                 "ValidationError", "UnicodeDecodeError", "APIResponseValidationError"}
+# Error types that mean no review came back: the request failed in transport or the provider
+# answered with an HTTP error. Any other error is treated as a reply, so it is never retried.
+_NO_REPLY_ERRORS = frozenset({
+    "TimeoutError", "ConnectionError", "ConnectionResetError", "ConnectionRefusedError", "ConnectionAbortedError",
+    "URLError", "HTTPError", "ConnectError", "ConnectTimeout", "ReadTimeout", "WriteTimeout", "PoolTimeout",
+    "ReadError", "RemoteProtocolError",
+    "APIConnectionError", "APITimeoutError", "RateLimitError", "InternalServerError", "ServiceUnavailableError",
+    "OverloadedError", "DeadlineExceededError", "AuthenticationError", "PermissionDeniedError", "NotFoundError",
+    "BadRequestError", "ConflictError", "UnprocessableEntityError", "APIStatusError",
+})
 
 
 def request_digest(request: ReviewRequest) -> str:
@@ -36,7 +44,8 @@ def _replied(exc: Exception) -> bool:
     """Whether the provider had answered. Anything unrecognised counts as answered.
 
     Built-in adapters raise ``RuntimeError("<route> model <m>: <Type>[, HTTP n]")``
-    both for transport errors and for unusable replies; the type tells them apart.
+    both for transport errors and for unusable replies. Only the listed transport and
+    HTTP error types count as unanswered.
     """
     if getattr(exc, "agentjury_replied", False):
         return True
@@ -44,7 +53,7 @@ def _replied(exc: Exception) -> bool:
         return False
     if type(exc) is RuntimeError:
         cause = str(exc).rsplit(": ", 1)[-1].split(",")[0]
-        return not cause.endswith(("Error", "Timeout")) or cause in _REPLY_ERRORS
+        return cause not in _NO_REPLY_ERRORS
     return True
 
 

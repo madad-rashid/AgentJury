@@ -198,17 +198,17 @@ def _table_changes(header: list[str], number: int, cells: list[str], line: str, 
         if len(cells) <= column:
             continue
         old, new, change = (_cell_number(cells[i]) for i in (column - 2, column - 1, column))
-        if old is None or new is None or change is None or not old.value or not new.value:
+        if old is None or new is None or change is None or old.percent or new.percent:
             continue
-        if old.percent or new.percent:
-            continue
-        result.checked += 1
         # The headers may say which column is the earlier figure: years, or words such as old and new.
         direction = _direction(header[column - 2], header[column - 1]) if column < len(header) else 0
         earlier, later = (new, old) if direction < 0 else (old, new)
+        if change.percent and not earlier.value:
+            continue  # a percentage change from zero is undefined
+        result.checked += 1
         if change.percent:
             ok, expected = _percent_ok(earlier, later, change)
-            if not direction:
+            if not direction and later.value:
                 # Unclear headers: tables disagree on which column is the base, so either is accepted.
                 ok = ok or _percent_ok(later, earlier, change)[0]
         else:

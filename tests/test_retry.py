@@ -39,6 +39,9 @@ UNSUPPORTED = json.dumps({"vote": "revise", "score": 2, "reason": "bad", "findin
     (_sanitized_error("openrouter", "a/b:free", type("RateLimitError", (Exception,), {"status_code": 429})()), False),
     (_sanitized_error("openrouter", "a/b", type("APIConnectionError", (Exception,), {})()), False),
     (_sanitized_error("openrouter", "a/b", ValueError("incomplete")), True),
+    (_sanitized_error("openrouter", "a/b", type("APITimeoutError", (Exception,), {})()), False),
+    (_sanitized_error("openrouter", "a/b", type("SomeNewParsingError", (Exception,), {})()), True),
+    (RuntimeError("CustomError"), True), (RuntimeError("x: StrangeTimeout"), True),
     (ValueError("evidence failed"), True), (RuntimeError("custom judge text"), True), (Exception("?"), True),
 ])
 def test_only_clear_transport_errors_count_as_unanswered(exc, replied):

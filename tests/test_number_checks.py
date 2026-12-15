@@ -99,6 +99,9 @@ def table(first, second, old, new, change):
     ("Current", "Prior", "80", "100", "+20", "-20"),
     ("Before", "After", "100", "110", "(10%)", "10%"),
     ("Old", "New", "100", "110", "+9.1%", "10%"),      # the earlier figure is the base
+    ("Old", "New", "100", "0", "-50%", "-100%"),       # zero is a valid ending figure
+    ("A", "B", "100", "0", "-50", "-100"),
+    ("Old", "New", "0", "40", "+30", "40"),
     ("2026", "2025", "110", "100", "9.1%", "10%"),
 ])
 def test_a_signed_table_change_in_the_wrong_direction_is_flagged(first, second, old, new, change, expected):
@@ -117,8 +120,14 @@ def test_a_signed_table_change_in_the_wrong_direction_is_flagged(first, second, 
     ("A", "B", "100", "110", "-10%"),         # headers do not say which is earlier
     ("A", "B", "100", "110", "9.1%"),         # unclear headers: either base is accepted
     ("Budget", "Actual", "100", "110", "(10%)"),  # variance sign conventions differ
+    ("Old", "New", "100", "0", "-100%"),
+    ("Old", "New", "0", "0", "0"),
     ("Old", "New", "100", "100", "-0%"),
 ])
 def test_table_change_direction_is_only_judged_when_it_is_clear(first, second, old, new, change):
     result = check(table(first, second, old, new, change))
     assert result.checked == 1 and result.mismatches == []
+
+
+def test_a_percentage_change_from_zero_is_not_checked():
+    assert check(table("Old", "New", "0", "40", "+100%")).checked == 0
