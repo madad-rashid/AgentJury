@@ -50,3 +50,14 @@ Released versions: [v0.5.4](RELEASE_NOTES_v0.5.4.md), [v0.5.3](RELEASE_NOTES_v0.
   independent errors would give, the cases every member got wrong, and a
   small-sample flag under 30 common cases. See
   [EVALUATION.md](EVALUATION.md#benchmark-gates-and-metrics).
+- Benchmark case files may use `schema_version` `2`, which adds optional
+  `source`, `task_type`, `flaw_type`, `split` and per-grader `labels`. These
+  fields do not change the case hash. Version 1 files load as before.
+- `agentjury benchmark --repeats N` runs every job N times (1 to 5) to measure
+  how consistent each reviewer is; reports without repeats keep their shape.
+- `benchmark-audit` adds catch rates by flaw type, panel results by split,
+  each reviewer's agreement with its own first run, reported cost per
+  reviewer and per panel, and grader agreement with Cohen's kappa.
+- New [benchmark plan](BENCHMARK_PLAN.md): the questions, hypotheses, case
+  mix, labelling rules and decisions for the public benchmark, written before
+  any run.

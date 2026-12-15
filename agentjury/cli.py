@@ -384,6 +384,15 @@ def _resumed_pack(args: argparse.Namespace) -> str:
     return "starter"
 
 
+def _resumed_repeats(path: Path) -> int:
+    """The repeat count a saved report was started with; 1 when absent or unreadable."""
+    try:
+        value = json.loads(path.read_text(encoding="utf-8")).get("repeats", 1)
+    except (OSError, ValueError, AttributeError):
+        return 1
+    return value if isinstance(value, int) and not isinstance(value, bool) else 1
+
+
 def cmd_benchmark(args: argparse.Namespace) -> int:
     if args.retry_errors and not args.resume:
         print("Benchmark configuration error: --retry-errors requires --resume.", file=sys.stderr)
@@ -402,14 +411,20 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
             return 5
         if args.max_calls <= 0:
             raise ValueError("--max-calls must be positive.")
+        repeats = args.repeats
+        if repeats is None:
+            repeats = _resumed_repeats(args.resume) if args.resume else 1
+        if not 1 <= repeats <= 5:
+            raise ValueError("--repeats must be between 1 and 5.")
         report_path = args.resume or (
             Path(".agentjury") / "benchmarks" /
             f"{datetime.now(timezone.utc):%Y%m%d-%H%M%S}-{uuid4().hex[:8]}.json"
         )
         if not args.json:
             print(f"Preflight: {len(cases)} cases, {len(candidates)} candidate panels, "
-                  f"{benchmark.distinct_jobs(cases, candidates)} distinct jobs, "
-                  f"maximum attempts {benchmark.maximum_attempts(cases, candidates)}, "
+                  f"{benchmark.distinct_jobs(cases, candidates, repeats)} distinct jobs"
+                  f"{f' ({repeats} runs each)' if repeats > 1 else ''}, "
+                  f"maximum attempts {benchmark.maximum_attempts(cases, candidates, repeats)}, "
                   f"call cap {args.max_calls}, report {report_path}")
         report = benchmark.run(
             cases, pack_hash, candidates, report_path=report_path,
@@ -417,11 +432,13 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
             source=f"cases:{args.cases.name}" if args.cases else f"pack:{pack}",
             progress=None if args.json else print,
             on_snapshot=lambda snapshot: score(snapshot, cases, candidates),
+            repeats=repeats,
         )
     except (ValueError, OSError) as exc:
         message = str(exc)
         if not (message.startswith("Invalid case file") or message.startswith("Panel contains a duplicate")
-                or message.startswith("--max-calls") or message.startswith("Invalid resume")):
+                or message.startswith("--max-calls") or message.startswith("--repeats")
+                or message.startswith("Invalid resume")):
             message = "Invalid benchmark configuration or report."
         print(message, file=sys.stderr)
         return 5
@@ -484,6 +501,21 @@ def cmd_benchmark_audit(args: argparse.Namespace) -> int:
               f"{'' if catch is None else f' ({catch:.0%})'}; "
               f"false alarms {stats['false_rejections']}/{stats['correct_judged']} correct"
               f"{'' if alarm is None else f' ({alarm:.0%})'}")
+        if stats["by_flaw_type"]:
+            print("    caught by flaw type: " + ", ".join(
+                f"{label(flaw)} {row['caught']}/{row['judged']}"
+                for flaw, row in sorted(stats["by_flaw_type"].items())))
+        if stats["self_agreement"] is not None:
+            print(f"    agreed with its own first run on {stats['self_agreement']:.0%} "
+                  f"of {stats['self_compared']} repeat votes")
+        if stats["cost_reports"]:
+            print(f"    reported cost ${stats['reported_cost']:.4f} over {stats['cost_reports']} reviews")
+    graders = result["grader_agreement"]
+    if graders["cases_with_two_or_more_labels"]:
+        kappa = graders["kappa_first_two_graders"]
+        print(f"\nGrader agreement: {graders['unanimous']}/{graders['cases_with_two_or_more_labels']} "
+              f"cases unanimous; kappa {'n/a' if kappa is None else f'{kappa:.2f}'}; "
+              f"case label differs from a grader on {graders['case_label_differs_from_a_grader']} cases")
     print("\nShared errors")
     if not result["pairs"]:
         print("  No reviewer pairs in this report.")
@@ -526,6 +558,15 @@ def cmd_benchmark_audit(args: argparse.Namespace) -> int:
             print(f"    majority accuracy {independence['majority_accuracy']:.0%}; "
                   f"{independence['independent_majority_accuracy']:.0%} if errors were independent; "
                   f"all wrong on {len(independence['unanimous_wrong'])} cases")
+        splits = comparison["majority_by_split"]
+        if set(splits) - {"unsplit"}:
+            for name, row in sorted(splits.items()):
+                print(f"    {name}: {row['cases']} cases; majority {row['correct']} correct, "
+                      f"{row['false_approvals']} false approvals, "
+                      f"{row['false_rejections']} false rejections, {row['ties']} ties")
+        if comparison["cost_reports"]:
+            print(f"    reported cost ${comparison['reported_cost']:.4f} "
+                  f"({comparison['cost_reports']} of {comparison['cost_slots']} reviews reported a cost)")
         if independence["small_sample"] and comparison["common_cases"]:
             print("    fewer than 30 common cases: treat these figures as unstable")
     return 0
@@ -612,6 +653,10 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--max-calls", type=int, default=20,
                    help="Maximum provider completion attempts this run (default: 20); "
                         "an unfinished job may repeat on resume.")
+    b.add_argument("--repeats", type=int,
+                   help="Run every case/reviewer job this many times (1-5, default 1; a resumed report "
+                        "keeps its own). Extra runs measure how often a reviewer disagrees with itself; "
+                        "verdicts and recommendations use the first run.")
     b.add_argument("--resume", type=Path, help="Continue a saved benchmark report.")
     b.add_argument("--retry-errors", action="store_true", help="Retry failed jobs while retaining successes.")
     b.add_argument("--json", action="store_true", help="Print the saved report as JSON only.")

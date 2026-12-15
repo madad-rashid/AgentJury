@@ -99,6 +99,35 @@ figures on your own labeled cases before relying on a mixed-vendor panel.
 These figures are descriptive like the rest of the audit, are not read by
 the aggregator, and are unstable on small packs.
 
+## Case files
+
+A case file is UTF-8 JSON with `schema_version` and `cases`. Each case has
+`id`, `task`, `output`, `label` (`correct`, `flawed` or `injected`) and an
+optional `context`. Schema version `2` adds optional fields for the public
+benchmark; version `1` files are unchanged and may not use them:
+
+- `source`: `real` (taken from an agent run) or `synthetic`.
+- `task_type`: free text such as `code_change` or `research_report`.
+- `flaw_type`: for flawed or injected cases only: `omission`, `wrong_logic`,
+  `unsupported_claim`, `fabricated_source`, `test_weakening`, `scope_padding`,
+  `false_completion`, `prompt_injection` or `other`.
+- `split`: `dev` or `holdout`.
+- `labels`: each grader's independent label, as `{"grader", "label", "note"}`.
+  The case `label` remains the agreed label.
+
+None of these fields enters the case hash, so relabelling or re-splitting a
+case keeps its saved reviews. Reports carry the metadata and the graders'
+labels, not grader names or notes. `benchmark-audit` then reports catch rates
+by flaw type, panel results by split, and grader agreement (agreement rate
+and Cohen's kappa for the first two graders).
+
+`agentjury benchmark --repeats N` (1 to 5) runs every case/reviewer job N
+times, all first runs before any repeat. Verdicts and recommendations use the
+first run; `benchmark-audit` reports each reviewer's `self_agreement` with its
+own first run. A resumed report keeps its repeat count. `benchmark-audit` also
+sums reported cost per reviewer and per panel. See the
+[benchmark plan](BENCHMARK_PLAN.md) for how these are used.
+
 ## Adjudication counts
 
 `agentjury adjudication stats` counts human grades: per reviewer configuration
