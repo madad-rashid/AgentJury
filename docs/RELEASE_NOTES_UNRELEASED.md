@@ -42,3 +42,11 @@ Released versions: [v0.5.4](RELEASE_NOTES_v0.5.4.md), [v0.5.3](RELEASE_NOTES_v0.
   is 6. It counts only saved verdicts in that directory, ignores failed
   reviewers and providers that report no cost, and is checked before sending,
   so one review can go past it.
+- New `agentjury mcp` command: a local MCP server on stdio, in the optional
+  `agentjury[mcp]` extra. Tools: `list_changed_files`,
+  `prepare_change_review`, `send_change_review`, `change_review_status`,
+  `review_output` and `review_spend`. Each runs the ordinary command in a
+  child process. Sending is off unless the server is started with
+  `--allow-send` or `AGENTJURY_MCP_ALLOW_SEND=1`; otherwise the sending tools
+  return the command for the person to run. Tools refuse directories outside
+  `--root`. See `integrations/mcp/README.md`.

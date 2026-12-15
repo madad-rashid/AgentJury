@@ -183,6 +183,14 @@ def cmd_spend(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_mcp(args: argparse.Namespace) -> int:
+    from . import mcp_server
+    root = Path(args.root) if args.root else None
+    if root is not None and not root.is_dir():
+        sys.exit("--root must be an existing folder.")
+    return mcp_server.serve(root, args.allow_send or mcp_server.allow_send_from_env())
+
+
 def load_verdict(args: argparse.Namespace) -> tuple[Path, Verdict]:
     ref = args.request_id
     path = Path(ref)
@@ -550,6 +558,13 @@ def main(argv: list[str] | None = None) -> int:
     sp.add_argument("--dir", action="append", help="Verdict directory; repeatable (default: $AGENTJURY_VERDICT_DIR or .agentjury/verdicts).")
     sp.add_argument("--json", action="store_true", help="Print structured data.")
     sp.set_defaults(func=cmd_spend)
+
+    m = sub.add_parser("mcp", help="Run an MCP server on stdio so an agent host can prepare and read reviews.")
+    m.add_argument("--allow-send", action="store_true",
+                   help="Let the host send reviews to the reviewer providers (default: off, or "
+                        "AGENTJURY_MCP_ALLOW_SEND=1). Without it the server only prepares and reads.")
+    m.add_argument("--root", help="Folder the tools may work in (default: the current directory).")
+    m.set_defaults(func=cmd_mcp)
 
     r = sub.add_parser("roles", help="List available judge roles.")
     r.add_argument("--roles", default=os.environ.get("AGENTJURY_ROLES"), help="JSON file of extra roles.")
