@@ -53,6 +53,10 @@ def verdict_markdown(verdict: Verdict) -> str:
     if verdict.status == "insufficient_jury":
         lines += [f"Fewer than {verdict.quorum} reviewers voted, so there is no verdict. "
                   "This is not an approval.", ""]
+    if verdict.required_unmet:
+        lines += ["Required reviewer not satisfied: "
+                  + "; ".join(safe(item, 120) for item in verdict.required_unmet)
+                  + ". The result cannot be verified.", ""]
     if verdict.reviews:
         lines += ["| Reviewer | Vote | Score | Findings |", "| --- | --- | --- | --- |"]
         for review in verdict.reviews:

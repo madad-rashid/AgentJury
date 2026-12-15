@@ -57,8 +57,10 @@ VERDICT_DIR = DEFAULT_VERDICT_DIR
 EXIT = {"verified": 0, "needs_revision": 1, "blocked": 2, "insufficient_jury": 3}
 
 
-def build_panel(spec: str, quorum: int | None = None) -> Panel:
+def build_panel(spec: str, quorum: int | None = None, required_roles: list[str] | None = None) -> Panel:
     try:
+        if required_roles:
+            return panel_config.build_panel(spec, quorum=quorum, required_roles=required_roles)
         return panel_config.build_panel(spec, quorum=quorum)
     except ValueError as exc:
         sys.exit(str(exc))
@@ -113,7 +115,9 @@ def cmd_review(args: argparse.Namespace) -> int:
         if source == "openrouter":
             print(f"No --panel given; only OPENROUTER_API_KEY is set, so using {spec}. "
                   "The task and output are sent to OpenRouter.", file=sys.stderr)
-    verdict = build_panel(spec, quorum=args.quorum).review(request)
+    panel = (build_panel(spec, quorum=args.quorum, required_roles=args.require) if args.require
+             else build_panel(spec, quorum=args.quorum))
+    verdict = panel.review(request)
 
     if args.json:
         print(verdict.model_dump_json(indent=2))
@@ -476,6 +480,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--roles", default=os.environ.get("AGENTJURY_ROLES"),
                    help="JSON file of extra roles {name: description}, e.g. a domain expert.")
     p.add_argument("--quorum", type=int, help="Minimum judges that must respond (default: majority).")
+    p.add_argument("--require", action="append", default=[], metavar="ROLE",
+                   help="Role that must be satisfied for a verified verdict; repeatable. If its reviewer "
+                        "does not vote there is no verdict, and if it votes revise with a major or "
+                        "blocking finding the result is needs_revision, whatever the majority says.")
     p.add_argument("--task-type", help="Kind of work, e.g. financial_analysis, code_review, summary.")
     p.add_argument("--domain", help="Subject area, e.g. private_credit, python.")
     p.add_argument("--agent", help="Name of the agent that did the work.")

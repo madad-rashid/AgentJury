@@ -51,6 +51,7 @@ for a fixed version.
 | `base` | the pull request's base commit | Commit to compare with. |
 | `paths` | every changed file | Files or directories to review, one per line. |
 | `panel` | `AGENTJURY_CHANGE_PANEL`, else the built-in default | `role:provider[:model]` entries. |
+| `require` | none | Roles that must be satisfied for a verified result, one per line. |
 | `fail-on` | `blocked` | `never`, `blocked`, `needs_revision`, or `no_verdict`. |
 | `comment` | `true` | Post or update one comment with the verdict. |
 | `version` | `agentjury[all]>=0.5.4,<0.6` | pip requirement to install. |

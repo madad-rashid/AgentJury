@@ -45,6 +45,11 @@ while IFS= read -r path; do
   path="${path%"${path##*[![:space:]]}"}"
   [ -z "$path" ] || args+=(--path "$path")
 done <<< "${INPUT_PATHS:-}"
+while IFS= read -r role; do
+  role="${role#"${role%%[![:space:]]*}"}"
+  role="${role%"${role##*[![:space:]]}"}"
+  [ -z "$role" ] || args+=(--require "$role")
+done <<< "${INPUT_REQUIRE:-}"
 
 # The CLI refuses tasks over 20,000 characters; long descriptions are cut.
 task=$(printf '%s' "$task" | python -c "import sys; sys.stdout.write(sys.stdin.read()[:19000])")

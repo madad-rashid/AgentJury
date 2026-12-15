@@ -26,6 +26,13 @@ inputs:
       AGENTJURY_CHANGE_PANEL, else the built-in default for the keys provided.
     required: false
     default: ""
+  require:
+    description: >
+      Roles that must be satisfied for a verified result, one per line, for
+      example security. A majority cannot verify over that reviewer's major
+      finding.
+    required: false
+    default: ""
   fail-on:
     description: >
       Which results fail the step: "never", "blocked", "needs_revision"
@@ -72,6 +79,7 @@ runs:
         INPUT_BASE: ${{ inputs.base }}
         INPUT_PATHS: ${{ inputs.paths }}
         INPUT_PANEL: ${{ inputs.panel }}
+        INPUT_REQUIRE: ${{ inputs.require }}
         PR_TITLE: ${{ github.event.pull_request.title }}
         PR_BODY: ${{ github.event.pull_request.body }}
         PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}

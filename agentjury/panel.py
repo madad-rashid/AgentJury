@@ -5,6 +5,8 @@ Judges run concurrently. Each one sees only the ReviewRequest. A judge that
 crashes (network error, malformed JSON) is recorded in `Verdict.errors`. If
 fewer than `quorum` judges vote, or a multi-provider panel only hears from one
 provider, the verdict status is `insufficient_jury` and votes are informational.
+Roles passed as `required_roles` must be satisfied for a `verified` verdict;
+see `aggregate`.
 """
 
 from __future__ import annotations
@@ -18,7 +20,8 @@ from .protocol import ArtifactCoverage, Review, ReviewRequest, Verdict
 
 
 class Panel:
-    def __init__(self, judges: list[Judge], quorum: int | None = None, max_workers: int | None = None):
+    def __init__(self, judges: list[Judge], quorum: int | None = None, max_workers: int | None = None,
+                 required_roles: list[str] | None = None):
         if not judges:
             raise ValueError("A panel needs at least one judge.")
         identities = [judge.config_id for judge in judges]
@@ -26,6 +29,11 @@ class Panel:
             raise ValueError("Duplicate judge configurations cannot cast independent votes.")
         if quorum is not None and not 1 <= quorum <= len(judges):
             raise ValueError(f"quorum must be between 1 and {len(judges)}, got {quorum}")
+        required = list(dict.fromkeys(required_roles or []))
+        absent = [role for role in required if role not in {judge.role for judge in judges}]
+        if absent:
+            raise ValueError(f"Required role(s) not on the panel: {', '.join(absent)}.")
+        self.required_roles = required
         self.judges = judges
         self.quorum = quorum if quorum is not None else default_quorum(len(judges))
         self.max_workers = max_workers or len(judges)
@@ -58,6 +66,7 @@ class Panel:
             request, reviews, errors,
             requested=len(self.judges), quorum=self.quorum, panel_id=self.panel_id,
             requested_providers=len({j.provider for j in self.judges}),
+            required_roles=self.required_roles,
         )
         verdict.artifact_coverage = [
             ArtifactCoverage(artifact_id=artifact.artifact_id, name=artifact.name,

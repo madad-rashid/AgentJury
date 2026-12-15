@@ -323,6 +323,7 @@ AgentJury separates generation from verification. Reviewers see the task and out
 - **Provider diversity.** A multi-provider jury cannot verify work from one provider's judges alone.
 - **Strict quorum.** Failed calls and abstentions do not silently become approval.
 - **No unilateral block.** A single reviewer cannot block a task by itself.
+- **Opt-in required specialists.** A caller can require a role, so a majority cannot verify work over that reviewer's major objection.
 - **Auditable identity.** Requests, runs, reviews, reviewer configurations, and findings each have stable IDs.
 - **Human adjudication.** Individual findings can be graded so reviewer reliability can later be measured from evidence rather than assumed.
 - **Framework independence.** AgentJury reviews work produced elsewhere. It is not another agent framework.
@@ -335,6 +336,20 @@ No single judge can block. In a mixed-provider panel, `blocked` requires blockin
 findings from two different providers. In an intentionally single-provider
 panel, two distinct reviewer configurations with blocking findings can block.
 One blocking reviewer downgrades the result to `needs_revision`.
+
+By default the majority decides, so two approvals outvote one reviewer's major
+finding. To prevent that for a specialist, mark its role as required:
+
+```bash
+agentjury change prepare --task "..." --require security
+agentjury review task.md output.md --panel accuracy:openai,critic:anthropic,evidence:anthropic --require evidence
+```
+
+A verdict that would be `verified` then becomes `needs_revision` if a required
+reviewer voted revise with a major or blocking finding, and `insufficient_jury`
+if no required reviewer voted. Required roles never make a verdict more
+favourable, cannot produce `blocked`, and are off unless you pass `--require`.
+A required reviewer's minor findings do not override the majority.
 
 A local check also looks for explicit commands aimed at the reviewers inside the submitted answer. If the judges would otherwise approve such an answer, AgentJury returns `needs_revision` and prints a separate `Local check` warning with the matching excerpt. The warning is not a judge vote or finding and requires no extra model call.
 

@@ -57,6 +57,14 @@ def test_insufficient_jury_is_never_presented_as_approval():
     assert "No verdict" in text and "This is not an approval." in text
 
 
+def test_unmet_required_reviewer_is_named():
+    result = verdict()
+    result.status = "needs_revision"
+    result.required_unmet = ["security: unresolved major finding"]
+    text = verdict_markdown(result)
+    assert "Required reviewer not satisfied: security: unresolved major finding." in text
+
+
 def test_many_findings_are_capped():
     result = verdict()
     result.reviews[0].findings = [Finding(text=f"Problem {n}", severity="minor") for n in range(30)]
@@ -89,7 +97,7 @@ def test_action_passes_pull_request_text_only_through_the_environment():
             else:
                 assert "${{" not in line, "a script body interpolates an expression"
     text = "\n".join(lines)
-    for name in ("task", "base", "paths", "panel", "fail-on", "comment", "version"):
+    for name in ("task", "base", "paths", "panel", "require", "fail-on", "comment", "version"):
         assert f"\n  {name}:\n" in text
     assert "default: blocked" in text
 

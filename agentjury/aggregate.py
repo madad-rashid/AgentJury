@@ -21,6 +21,14 @@ No LLM calls here. The rules are written down so anyone can predict the verdict:
     needs_revision     majority revise, a tie, or exactly one blocking source.
     verified           majority approve and no blocking finding.
 
+  required roles (optional, off by default)
+    A caller may mark roles as required. A verdict that would be `verified`
+    is changed when a required role is not satisfied:
+      no reviewer in the role voted        -> insufficient_jury
+      a reviewer in the role voted revise
+      with a major or blocking finding     -> needs_revision
+    Required roles never make a verdict more favourable.
+
   quorum       default is a strict majority of requested judges:
                1->1, 2->2, 3->2, 4->3, 5->3, 6->4
 
@@ -50,6 +58,19 @@ def _empty(request: ReviewRequest, reviews, errors, requested, quorum, panel_id,
     )
 
 
+def _required_unmet(required: list[str], voters: list[Review]) -> tuple[list[str], list[str]]:
+    """Required roles with no voting reviewer, and those whose reviewer objects."""
+    missing, objecting = [], []
+    for role in required:
+        mine = [r for r in voters if r.role == role]
+        if not mine:
+            missing.append(role)
+        elif any(r.vote == Vote.REVISE and any(f.severity in ("major", "blocking") for f in r.findings)
+                 for r in mine):
+            objecting.append(role)
+    return missing, objecting
+
+
 def aggregate(
     request: ReviewRequest,
     reviews: list[Review],
@@ -59,6 +80,7 @@ def aggregate(
     quorum: int | None = None,
     panel_id: str | None = None,
     requested_providers: int | None = None,
+    required_roles: list[str] | None = None,
 ) -> Verdict:
     requested = requested if requested is not None else len(reviews)
     quorum = quorum if quorum is not None else default_quorum(requested)
@@ -67,7 +89,10 @@ def aggregate(
     voters = [r for r in reviews if r.vote != Vote.ABSTAIN]
     abstained = len(reviews) - len(voters)
     if not voters:
-        return _empty(request, reviews, errors, requested, quorum, panel_id, local_signals)
+        empty = _empty(request, reviews, errors, requested, quorum, panel_id, local_signals)
+        empty.required_roles = list(dict.fromkeys(required_roles or []))
+        empty.required_unmet = [f"{role}: no review" for role in empty.required_roles]
+        return empty
 
     n = len(voters)
     up = sum(1 for r in voters if r.vote == Vote.APPROVE)
@@ -102,6 +127,15 @@ def aggregate(
     else:
         status = "verified"
 
+    required = list(dict.fromkeys(required_roles or []))
+    missing, objecting = _required_unmet(required, voters)
+    if status == "verified" and missing:
+        status = "insufficient_jury"
+    elif status == "verified" and objecting:
+        status = "needs_revision"
+    required_unmet = ([f"{role}: no review" for role in missing]
+                      + [f"{role}: unresolved major finding" for role in objecting])
+
     local_guard_applied = status == "verified" and bool(local_signals)
     if local_guard_applied:
         status = "needs_revision"
@@ -127,4 +161,6 @@ def aggregate(
         local_signals=local_signals,
         local_guard_applied=local_guard_applied,
         errors=errors or [],
+        required_roles=required,
+        required_unmet=required_unmet,
     )
