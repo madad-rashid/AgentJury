@@ -48,7 +48,7 @@ Use an explicitly labeled dataset and explicit candidate panels. Each distinct
 case/configuration job is run once and reused across candidates. The default
 20-call cap counts actual attempts, retries and repair, with resumable reports.
 Benchmark runs call configured models; inspecting `benchmark-audit` reports is
-offline. See the [README](../README.md#compare-free-juries) for commands.
+offline. See the [reference](REFERENCE.md#compare-free-juries) for commands.
 
 A provisional free-panel recommendation requires all of these:
 

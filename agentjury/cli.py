@@ -2,6 +2,10 @@
 Command-line interface.
 
     agentjury review TASK OUTPUT [--panel SPEC] [--roles FILE] [--quorum N] [--task-type T] [--domain D] [--json]
+    agentjury retry RUN TASK OUTPUT [--panel SPEC]
+    agentjury check OUTPUT
+    agentjury report RUN [--title TEXT] [--out FILE]
+    agentjury doctor
     agentjury roles [--roles FILE]
     agentjury schema [request|verdict]
     agentjury verdicts [--dir DIR] [-n N]
@@ -15,7 +19,7 @@ Verdicts are saved to and read from --dir, else $AGENTJURY_VERDICT_DIR, else .ag
 Exit codes: 0 verified, 1 needs_revision, 2 blocked, 3 insufficient_jury.
 `agentjury change` adds 6 for a refusal (nothing sent) and 7 for a stale review.
 
-TASK and OUTPUT are files (or "-" to read OUTPUT from stdin).
+TASK and OUTPUT are text, Word or PDF files (or "-" to read OUTPUT from stdin).
 PANEL is a comma-separated list of role:provider[:model] entries, for example
     accuracy:openai,critic:openrouter:anthropic/claude-sonnet-4
 Every verdict is saved to .agentjury/verdicts/<request_id>-<run_id>.json so that
@@ -77,7 +81,111 @@ def build_panel(spec: str, quorum: int | None = None, required_roles: list[str] 
 def read(path: str) -> str:
     if path == "-":
         return sys.stdin.read()
-    return Path(path).read_text(encoding="utf-8")
+    from .documents import DocumentError, load
+    try:
+        document = load(Path(path))
+    except DocumentError as exc:
+        sys.exit(str(exc))
+    except OSError as exc:
+        sys.exit(f"Cannot read {path}: {exc.strerror or type(exc).__name__}.")
+    for note in document.notes:
+        print(f"{Path(path).name}: {note}.", file=sys.stderr)
+    return document.text
+
+
+def number_lines(result) -> list[str]:
+    lines = [f"Number check (arithmetic only, no AI): {len(result.mismatches)} of {result.checked} "
+             "stated calculations do not add up."]
+    for item in result.mismatches:
+        quote = escape_controls(item.quote)
+        quote = quote if len(quote) <= 200 else quote[:199] + "…"
+        lines.append(f"  line {item.line}: {quote}\n      says {escape_controls(item.stated)}, "
+                     f"works out to {item.expected}")
+    return lines
+
+
+def cmd_check(args: argparse.Namespace) -> int:
+    from dataclasses import asdict
+
+    from .number_checks import check
+    result = check(read(args.output))
+    if args.json:
+        print(json.dumps(asdict(result), ensure_ascii=False, indent=2))
+    elif not result.checked:
+        print("No written-out calculation, percentage change or table total was found to check.")
+    else:
+        print("\n".join(number_lines(result)))
+        print("Only calculations written out in the text are checked; other figures can still be wrong.")
+    return 1 if result.mismatches else 0
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    from . import doctor
+    checks = doctor.run(find_dotenv(usecwd=True), DEFAULT_PANEL, verdict_dir(args), args.panel)
+    mark = {"ok": "ok    ", "warn": "note  ", "fail": "FAIL  "}
+    for item in checks:
+        print(mark[item.level] + escape_controls(item.text))
+    failed = any(item.level == "fail" for item in checks)
+    print("\nNot ready: fix the FAIL line(s) above." if failed
+          else "\nNo problems found. Nothing was sent, so keys and models were not tested with their provider.")
+    return 1 if failed else 0
+
+
+def cmd_report(args: argparse.Namespace) -> int:
+    from .report import render
+    _, verdict = load_verdict(args)
+    out = Path(args.out) if args.out else Path(".agentjury") / "reports" / f"{verdict.request_id}-{verdict.run_id}.html"
+    if args.out and out.exists() and not args.force:
+        sys.exit(f"{out} already exists. Use --force to replace it.")
+    _atomic_write(out, render(verdict, args.title))
+    print(f"saved {out}")
+    print("It contains reviewer comments and short quotes from the document; check it before sharing.")
+    return 0
+
+
+def cmd_retry(args: argparse.Namespace) -> int:
+    if args.roles:
+        _load_roles_or_exit(args.roles)
+    path, prior = load_verdict(args)
+    if prior.parent_run_id:
+        sys.exit("A re-review cannot be retried. Run `agentjury rereview` again.")
+    if not prior.failed_reviewers:
+        sys.exit("This run was saved before retries were supported. Start a new review." if prior.errors
+                 else "Every reviewer in this run answered.")
+    if all(f.replied for f in prior.failed_reviewers):
+        sys.exit("The missing reviewers did answer, but their replies could not be used. They are not asked "
+                 "again, because the reply may have held a concern. Start a new review.")
+    request = ReviewRequest(task=read(args.task), output=read(args.output),
+                            context=read(args.context) if args.context else None,
+                            task_type=prior.task_type, domain=prior.domain, producer=prior.producer)
+    try:
+        refusal = spending.over_budget(spending.parse_budget(args.budget), path.parent)
+    except ValueError as exc:
+        sys.exit(str(exc))
+    if refusal:
+        print(refusal, file=sys.stderr)
+        return EXIT_REFUSED
+    spec = args.panel or panel_config.default_panel("AGENTJURY_PANEL", DEFAULT_PANEL, ("accuracy", "critic"))[0]
+    panel = build_panel(spec)
+    try:
+        reviews, failed = panel.retry(request, prior)
+    except ValueError as exc:
+        sys.exit(f"{exc} Nothing was sent.")
+    try:
+        with _adjudication_lock(path.parent):
+            # Read again: a person may have graded the run in the meantime.
+            current = Verdict.model_validate_json(path.read_text(encoding="utf-8"))
+            updated = panel.merge(request, current, reviews, failed)
+            _atomic_write(path, updated.model_dump_json(indent=2))
+    except (OSError, ValueError) as exc:
+        sys.exit(f"The retried reviews could not be saved ({type(exc).__name__}). The saved run is unchanged.")
+    if args.json:
+        print(updated.model_dump_json(indent=2))
+    else:
+        print(f"Asked {len(reviews) + len(failed)} reviewer(s) again; the other reviews were kept.")
+        print_verdict(updated)
+        print(f"\nupdated {path}")
+    return EXIT[updated.status]
 
 
 def save(verdict: Verdict, directory: Path = VERDICT_DIR) -> Path:
@@ -162,6 +270,14 @@ def _review(args: argparse.Namespace, context: str | None, finish=None) -> int:
         print(verdict.model_dump_json(indent=2))
     else:
         print_verdict(verdict)
+        from .number_checks import check
+        numbers = check(request.output)
+        if numbers.mismatches:
+            print("\n" + "\n".join(number_lines(numbers)))
+            print("This check does not change the verdict.")
+        if not finish and not args.no_save and any(not f.replied for f in verdict.failed_reviewers):
+            print(f"\nA reviewer could not be reached. `agentjury retry {verdict.run_id} TASK OUTPUT` asks only "
+                  "the missing one; give it the same --panel, --roles and --context.")
         if finish and verdict.status != "verified":
             print("\nIf you think a finding is wrong, grade it with `agentjury adjudicate`; "
                   "a finding graded wrong is left out of the next re-review.")
@@ -657,6 +773,37 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--json", action="store_true", help="Print the full verdict as JSON.")
         p.add_argument("--no-save", action="store_true", help="Do not write the verdict to .agentjury/.")
         p.add_argument("--dir", help="Verdict directory (default: $AGENTJURY_VERDICT_DIR or .agentjury/verdicts).")
+
+    t = sub.add_parser("retry", help="Ask only the reviewers that could not be reached in an earlier run.")
+    t.add_argument("request_id", metavar="RUN", help="The run to complete: run_id, a unique fragment, or a file path.")
+    t.add_argument("task", help="The same task file.")
+    t.add_argument("output", help="The same output file, unchanged.")
+    t.add_argument("--context", help="The same context file, if one was used.")
+    t.add_argument("--panel", help="The same panel, if one was given.")
+    t.add_argument("--roles", default=os.environ.get("AGENTJURY_ROLES"), help="The same JSON file of extra roles.")
+    t.add_argument("--budget", default=os.environ.get("AGENTJURY_BUDGET_USD"), metavar="USD",
+                   help="Refuse to send when this month's reported cost has reached this amount.")
+    t.add_argument("--dir", help="Verdict directory (default: $AGENTJURY_VERDICT_DIR or .agentjury/verdicts).")
+    t.add_argument("--json", action="store_true", help="Print the full verdict as JSON.")
+    t.set_defaults(func=cmd_retry)
+
+    k = sub.add_parser("check", help="Check the arithmetic written in a document. No AI; sends nothing.")
+    k.add_argument("output", help="Text, Word or PDF file, or - for stdin.")
+    k.add_argument("--json", action="store_true", help="Print structured data.")
+    k.set_defaults(func=cmd_check)
+
+    d = sub.add_parser("doctor", help="Check keys, panel and folders. Sends nothing.")
+    d.add_argument("--panel", help="Check this panel instead of the default one.")
+    d.add_argument("--dir", help="Verdict directory to check.")
+    d.set_defaults(func=cmd_doctor)
+
+    h = sub.add_parser("report", help="Write a saved verdict as an HTML page to read, print or share.")
+    h.add_argument("request_id", metavar="RUN", help="Saved verdict: run_id, a unique fragment, or a file path.")
+    h.add_argument("--title", help="Heading, for example the document's name.")
+    h.add_argument("--out", help="File to write (default: .agentjury/reports/<run>.html).")
+    h.add_argument("--force", action="store_true", help="Replace --out if it exists.")
+    h.add_argument("--dir", help="Verdict directory (default: $AGENTJURY_VERDICT_DIR or .agentjury/verdicts).")
+    h.set_defaults(func=cmd_report)
 
     sp = sub.add_parser("spend", help="Show reported review cost from saved verdicts.")
     sp.add_argument("--days", type=int, help="Look back this many days (default: the current calendar month, UTC).")

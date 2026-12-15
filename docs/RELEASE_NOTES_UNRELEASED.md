@@ -10,6 +10,22 @@ Released versions: [v0.5.5](RELEASE_NOTES_v0.5.5.md), [v0.5.4](RELEASE_NOTES_v0.
 
 ## Changes since 0.5.5
 
+- New `agentjury retry RUN TASK OUTPUT`: asks only the reviewers that could not
+  be reached in an earlier run, then counts the votes again under the same
+  rules. Reviewers whose reply was rejected are never asked again. The panel and
+  the reviewed text must match the first run, or nothing is sent. Verdicts now
+  record `failed_reviewers`, `request_digest` and `retries`; older verdicts load
+  without them and cannot be retried.
+- New `agentjury check OUTPUT`: recalculates written-out equations, percentage
+  changes and table totals without any model. `review` prints mismatches under
+  the verdict; they never change it.
+- `review`, `rereview`, `retry` and `check` read `.docx` and `.pdf` files as
+  text and print what was left out. PDFs need `pypdf`, in the new `documents`
+  extra and in `all`. Files that cannot be read now give a short error.
+- New `agentjury report RUN`: a self-contained HTML page for non-technical
+  readers.
+- New `agentjury doctor`: checks keys (by name only), panel and folders without
+  sending anything.
 - `benchmarks/synthetic.json`: 40 synthetic schema-2 dev cases for the public
   benchmark, across code changes and written answers and every flaw type.
 - `benchmarks/real-dotnet-runtime.json`: 12 real dev cases from pull requests
