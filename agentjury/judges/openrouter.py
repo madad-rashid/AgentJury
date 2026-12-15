@@ -9,6 +9,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .base import Completion, Judge
 from .compatible import _base_url, _response_id, _router_model, _router_model_matches, _sanitized_error, _token_count
+from ..spend import valid_cost
 from .response_validation import OPENROUTER_COMPLETION_POLICY, openrouter_finish_matches
 
 API_URL = "https://openrouter.ai/api/v1/chat/completions"
@@ -82,6 +83,7 @@ class OpenRouterJudge(Judge):
             return Completion(text=message["content"], observed_model=observed,
                               tokens_in=_token_count(usage.get("prompt_tokens")),
                               tokens_out=_token_count(usage.get("completion_tokens")),
+                              cost=valid_cost(usage.get("cost")),
                               response_id=_response_id(data.get("id")))
         except Exception as exc:  # noqa: BLE001 - provider errors may echo secrets
             raise _sanitized_error("openrouter", self._requested_model, exc) from None

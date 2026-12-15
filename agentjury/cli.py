@@ -45,9 +45,12 @@ from . import benchmark_cases
 from .benchmark_cases import load_cases
 from .benchmark_score import score
 from .display import verdict_lines
-from .local_store import DEFAULT_VERDICT_DIR, atomic_write as _atomic_write, verdict_dir as _resolve_verdict_dir
+from .local_store import (DEFAULT_VERDICT_DIR, atomic_write as _atomic_write,
+                          verdict_dir as _resolve_verdict_dir, verdict_dirs as _resolve_verdict_dirs)
+from .reviewer_guard import escape_controls
 from .panel import Panel
 from .protocol import HumanReview, Producer, ReviewRequest, Verdict
+from . import spend as spending
 
 DEFAULT_PANEL = "accuracy:openai,critic:anthropic,executive:openai"
 VERDICT_DIR = DEFAULT_VERDICT_DIR
@@ -55,6 +58,7 @@ VERDICT_DIR = DEFAULT_VERDICT_DIR
 
 # Exit codes, so shell scripts and CI can branch without parsing output.
 EXIT = {"verified": 0, "needs_revision": 1, "blocked": 2, "insufficient_jury": 3}
+EXIT_REFUSED = 6  # nothing was sent, for example because the budget is reached
 
 
 def build_panel(spec: str, quorum: int | None = None, required_roles: list[str] | None = None) -> Panel:
@@ -115,6 +119,13 @@ def cmd_review(args: argparse.Namespace) -> int:
         if source == "openrouter":
             print(f"No --panel given; only OPENROUTER_API_KEY is set, so using {spec}. "
                   "The task and output are sent to OpenRouter.", file=sys.stderr)
+    try:
+        refusal = spending.over_budget(spending.parse_budget(args.budget), verdict_dir(args))
+    except ValueError as exc:
+        sys.exit(str(exc))
+    if refusal:
+        print(refusal, file=sys.stderr)
+        return EXIT_REFUSED
     panel = (build_panel(spec, quorum=args.quorum, required_roles=args.require) if args.require
              else build_panel(spec, quorum=args.quorum))
     verdict = panel.review(request)
@@ -134,6 +145,42 @@ def cmd_review(args: argparse.Namespace) -> int:
 
 def verdict_dir(args: argparse.Namespace) -> Path:
     return _resolve_verdict_dir(getattr(args, "dir", None))
+
+
+def cmd_spend(args: argparse.Namespace) -> int:
+    from datetime import datetime, timedelta, timezone
+    directories = _resolve_verdict_dirs(args.dir)
+    if args.days is not None:
+        if args.days <= 0:
+            sys.exit("--days must be positive.")
+        since = datetime.now(timezone.utc) - timedelta(days=args.days)
+        period = f"last {args.days} days"
+    else:
+        since = spending.month_start()
+        period = f"since {since:%Y-%m-%d} UTC (this month)"
+    total = spending.collect(directories, since=since)
+    if args.json:
+        print(json.dumps({
+            "period": period, "cost": round(total.cost, 6), "runs": total.runs, "reviews": total.reviews,
+            "reviews_with_cost": total.reported, "by_model": {k: round(v, 6) for k, v in sorted(total.by_model.items())},
+            "by_day": {k: round(v, 6) for k, v in sorted(total.by_day.items())}, "unreadable_files": total.unreadable,
+        }, indent=2))
+        return 0
+    print(f"Reported cost {period}: {spending.money(total.cost)}")
+    print(f"{total.runs} runs, {total.reviews} reviews, {total.reported} with a reported cost")
+    if total.by_model:
+        print("\nBy model")
+        for model, cost in sorted(total.by_model.items(), key=lambda item: -item[1]):
+            print(f"  {spending.money(cost):>10}  {escape_controls(model)}")
+    if total.by_day:
+        print("\nBy day (UTC)")
+        for day, cost in sorted(total.by_day.items()):
+            print(f"  {spending.money(cost):>10}  {day}")
+    print("\nCounts only verdicts saved in: " + ", ".join(str(d) for d in directories))
+    print("Reviewers that failed, and providers that report no cost, are not included.")
+    if total.unreadable:
+        print(f"{total.unreadable} file(s) could not be read as verdicts and were skipped.")
+    return 0
 
 
 def load_verdict(args: argparse.Namespace) -> tuple[Path, Verdict]:
@@ -516,10 +563,19 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--framework", help="Framework the agent runs on, e.g. hermes.")
     p.add_argument("--producer-provider", help="Provider of the model that did the work, e.g. anthropic.")
     p.add_argument("--producer-model", help="Model that did the work, e.g. claude-fable-5-1.")
+    p.add_argument("--budget", default=os.environ.get("AGENTJURY_BUDGET_USD"), metavar="USD",
+                   help="Refuse to send when this month's reported cost in the verdict directory has "
+                        "reached this amount (default: $AGENTJURY_BUDGET_USD). Checked before sending.")
     p.add_argument("--json", action="store_true", help="Print the full verdict as JSON.")
     p.add_argument("--no-save", action="store_true", help="Do not write the verdict to .agentjury/.")
     p.add_argument("--dir", help="Verdict directory (default: $AGENTJURY_VERDICT_DIR or .agentjury/verdicts).")
     p.set_defaults(func=cmd_review)
+
+    sp = sub.add_parser("spend", help="Show reported review cost from saved verdicts.")
+    sp.add_argument("--days", type=int, help="Look back this many days (default: the current calendar month, UTC).")
+    sp.add_argument("--dir", action="append", help="Verdict directory; repeatable (default: $AGENTJURY_VERDICT_DIR or .agentjury/verdicts).")
+    sp.add_argument("--json", action="store_true", help="Print structured data.")
+    sp.set_defaults(func=cmd_spend)
 
     r = sub.add_parser("roles", help="List available judge roles.")
     r.add_argument("--roles", default=os.environ.get("AGENTJURY_ROLES"), help="JSON file of extra roles.")

@@ -503,3 +503,20 @@ def test_verdict_lines_golden_output():
     "        3. [major] Elsewhere. [excerpts checked]\n"
     "\u25b2  8  security/anthropic     Reviewer approved; no findings reported.  []\n"
 )
+
+
+def test_send_over_budget_sends_nothing_and_can_be_retried(git_repo, jury, capsys):
+    costly = FakeJudge("accuracy", provider="openrouter").review(ReviewRequest(task="t", output="o"))
+    costly.cost = 0.50
+    spent = aggregate(ReviewRequest(task="t", output="o"), [costly])
+    cli.save(spent, git_repo.path / ".agentjury/verdicts")
+    prepare(capsys)
+    request_id, confirm, folder = pending(git_repo)
+
+    code, _, err = send(capsys, request_id, "--confirm", confirm, "--budget", "0.25")
+    assert code == change_review.EXIT_REFUSED and "Monthly budget reached" in err and jury.calls == 0
+    assert (folder / "bundle.json").is_file()
+    code, _, err = send(capsys, request_id, "--confirm", confirm, "--budget", "free")
+    assert code == change_review.EXIT_REFUSED and "must be a number" in err and jury.calls == 0
+
+    assert send(capsys, request_id, "--confirm", confirm, "--budget", "5")[0] == 0 and jury.calls == 3

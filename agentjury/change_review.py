@@ -29,6 +29,7 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, ConfigDict
 
 from . import __version__, panel_config
+from . import spend as spending
 from .change_secrets import scan
 from .change_snapshot import (
     DEFAULT_CONTEXT_LINES, MAX_FILE_CHARS, MAX_READ_BYTES, MAX_TOTAL_CHARS, SECRET_REASON, STATE_DIR,
@@ -708,6 +709,15 @@ def cmd_send(args: argparse.Namespace) -> int:
     except ChangeError as exc:
         return _fail(exc, "Nothing was sent.")
 
+    try:
+        refusal = spending.over_budget(spending.parse_budget(args.budget), _verdict_dir(args, root))
+    except ValueError as exc:
+        refusal = str(exc)
+    if refusal:
+        lock.unlink(missing_ok=True)
+        print(f"Refused: {refusal}", file=sys.stderr)
+        return EXIT_REFUSED
+
     if not args.json:
         print(f"Sending prepared review {args.id} to {len(panel.judges)} reviewers "
               f"(at most {bundle.max_attempts} provider requests)...", flush=True)
@@ -883,6 +893,9 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
     s.add_argument("id", metavar="ID", help="Prepared review ID printed by prepare.")
     s.add_argument("--confirm", required=True, metavar="CODE", help="Confirmation code printed by prepare.")
     s.add_argument("--allow-repeat", action="store_true", help="Send even if an identical review was already sent.")
+    s.add_argument("--budget", default=os.environ.get("AGENTJURY_BUDGET_USD"), metavar="USD",
+                   help="Refuse to send when this month's reported cost in the verdict directory has "
+                        "reached this amount (default: $AGENTJURY_BUDGET_USD).")
     s.add_argument("--dir", help="Verdict directory (default: $AGENTJURY_VERDICT_DIR or .agentjury/verdicts in the repository).")
     s.add_argument("--json", action="store_true", help="Print the verdict as JSON.")
     s.set_defaults(func=cmd_send)
