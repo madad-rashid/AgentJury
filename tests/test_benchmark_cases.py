@@ -105,3 +105,13 @@ def test_synthetic_dev_cases_load_and_include_test_update_controls():
     assert all(case.flaw_type for case in cases if case.label != "correct")
     flaws = Counter(case.flaw_type for case in cases)
     assert flaws["test_weakening"] >= 5 and flaws["omission"] >= 5
+
+
+def test_real_cases_load_and_name_their_source_pull_request():
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parent.parent / "benchmarks" / "real-dotnet-runtime.json"
+    cases, _ = load_cases(path)
+    assert cases and all(case.source == "real" and case.split == "dev" for case in cases)
+    assert all(case.id.rsplit("-", 1)[1].isdigit() for case in cases)
+    assert all(case.output.startswith("diff --git") for case in cases)

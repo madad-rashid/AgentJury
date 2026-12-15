@@ -18,6 +18,16 @@ part of the installed package.
   updated, removed or made deterministic because the task asked for it.
   Another 17 synthetic cases were drawn at random, within each label and code
   or written group, into the held-back split, which is not in this repository.
+- `real-dotnet-runtime.json`: 12 real dev cases. Each is a pull request opened
+  by GitHub Copilot's coding agent in [dotnet/runtime](https://github.com/dotnet/runtime)
+  (MIT licence): the task is the linked issue (truncated at 4,000 characters)
+  and the output is the pull request's diff against the commit it was based
+  on. The case ID ends with the pull request number. Merged pull requests were
+  labelled `correct`. Unmerged ones were labelled by reading the diff against
+  the issue: tests re-enabled without fixing the cause the issue describes
+  (`wrong_logic`), and unrelated CI queues removed (`scope_padding`). Five
+  more are held back. These labels are the author's; graders label every case
+  independently.
 
 Run the pilot with explicit panels and repeats, then audit it:
 
