@@ -42,3 +42,11 @@ Released versions: [v0.5.4](RELEASE_NOTES_v0.5.4.md), [v0.5.3](RELEASE_NOTES_v0.
   is 6. It counts only saved verdicts in that directory, ignores failed
   reviewers and providers that report no cost, and is checked before sending,
   so one review can go past it.
+- `benchmark-audit` now reports reviewer independence, offline and without
+  changing any verdict: each reviewer's catch rate and false-alarm rate; the
+  error correlation of each reviewer pair, also averaged for same- and
+  cross-provider and same- and cross-role pairs; and for each panel the
+  effective number of independent reviewers, majority accuracy against what
+  independent errors would give, the cases every member got wrong, and a
+  small-sample flag under 30 common cases. See
+  [EVALUATION.md](EVALUATION.md#benchmark-gates-and-metrics).

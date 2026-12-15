@@ -73,6 +73,32 @@ shared mistakes and raw majority performance versus the best observed individual
 on the same answered cases. Those descriptive counts are not a generalization
 claim, correlation calibration or evidence that one panel beats every reviewer.
 
+`benchmark-audit` also reports how independent the reviewers were. For each
+reviewer it gives the catch rate (share of flawed or injected cases voted
+revise) and the false-alarm rate (share of correct cases voted revise), which
+exposes reviewers that approve almost everything. For each reviewer pair it
+gives the error correlation: the phi coefficient between "this reviewer was
+wrong" on the cases both answered, or `null` when one of them was always right
+or always wrong. It then averages those correlations for same-provider,
+cross-provider, same-role and cross-role pairs. For each panel, on its common
+cases, it reports:
+
+- `effective_reviewers`: `k / (1 + (k - 1) × mean error correlation)`, kept
+  between 1 and the panel size. Three reviewers who always err together count
+  as one. `low_independence` is set when this is under half the panel size.
+- `independent_majority_accuracy`: how often a strict majority would be right
+  if each reviewer kept its observed accuracy but erred independently, next to
+  the observed `majority_accuracy`. The difference is `independence_gap`.
+- `unanimous_wrong`: cases on which every member was wrong.
+- `small_sample`: true under 30 common cases.
+
+The `diversity` figure on a verdict counts providers; it does not measure
+independence. Published work on LLM judge panels found that judges from
+different vendors can still share most of their errors, so check these
+figures on your own labeled cases before relying on a mixed-vendor panel.
+These figures are descriptive like the rest of the audit, are not read by
+the aggregator, and are unstable on small packs.
+
 ## Adjudication counts
 
 `agentjury adjudication stats` counts human grades: per reviewer configuration
