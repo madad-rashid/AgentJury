@@ -63,6 +63,14 @@ content beside eligible files. Benchmark reports omit original case text and
 checked excerpts, but model findings can still repeat sensitive content. Review
 files before sharing them; a local report is not automatically redacted.
 
+Word and PDF files are parsed locally, and the extracted text is what the
+selected judges receive. Deleted text in Word's tracked changes, comments and
+hidden document parts outside the body are not sent; text formatted as hidden in
+the body is. PDF parsing uses `pypdf`; do not feed it files you would not open.
+`request_digest` in a verdict is a SHA-256 of the reviewed material: it does not
+reveal the text, but someone who has the same text can confirm the match. HTML
+reports contain findings and short quotes.
+
 Built-in adapters disable redirects, check completion/model reports, validate
 telemetry and sanitize transport exceptions. Model reports and endpoint hashes
 are provenance telemetry, not cryptographic attestations. Custom in-process
