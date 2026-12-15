@@ -431,15 +431,29 @@ def cmd_benchmark_audit(args: argparse.Namespace) -> int:
               f"false approvals {stats['false_approvals']}; "
               f"false rejections {stats['false_rejections']}; "
               f"unavailable {stats['unavailable']}; pending {stats['pending']}")
+        catch = stats["catch_rate"]
+        alarm = stats["false_alarm_rate"]
+        print(f"    caught {stats['caught']}/{stats['flawed_judged']} flawed or injected"
+              f"{'' if catch is None else f' ({catch:.0%})'}; "
+              f"false alarms {stats['false_rejections']}/{stats['correct_judged']} correct"
+              f"{'' if alarm is None else f' ({alarm:.0%})'}")
     print("\nShared errors")
     if not result["pairs"]:
         print("  No reviewer pairs in this report.")
     for pair in result["pairs"]:
         left, right = pair["judge_ids"]
         cases = ", ".join(label(case_id) for case_id in pair["both_wrong"]) or "none"
+        phi = pair["error_correlation"]
         print(f"  {label(result['judges'][left]['name'])} + "
               f"{label(result['judges'][right]['name'])}: "
-              f"{len(pair['both_wrong'])}/{pair['compared']} both wrong; cases {cases}")
+              f"{len(pair['both_wrong'])}/{pair['compared']} both wrong; "
+              f"error correlation {'n/a' if phi is None else f'{phi:+.2f}'}; cases {cases}")
+    measured = {name: group for name, group in result["pair_groups"].items() if group["pairs"]}
+    if measured:
+        print("\nMean error correlation by pair type")
+        for name, group in measured.items():
+            print(f"  {name.replace('_', ' ')}: {group['mean_error_correlation']:+.2f} "
+                  f"over {group['pairs']} pairs")
     print("\nPanel majority versus best observed reviewer (same completed cases)")
     for spec, comparison in result["panels"].items():
         majority = comparison["majority"]
@@ -455,6 +469,18 @@ def cmd_benchmark_audit(args: argparse.Namespace) -> int:
             print(f"    best observed reviewer {names}: {best['correct']} correct, "
                   f"{best['false_approvals']} false approvals, "
                   f"{best['false_rejections']} false rejections")
+        independence = comparison["independence"]
+        effective = independence["effective_reviewers"]
+        if effective is not None:
+            print(f"    effective reviewers {effective:.2f} of {independence['reviewers']} "
+                  f"(mean error correlation {independence['mean_error_correlation']:+.2f})"
+                  + ("; low independence" if independence["low_independence"] else ""))
+        if independence["independence_gap"] is not None:
+            print(f"    majority accuracy {independence['majority_accuracy']:.0%}; "
+                  f"{independence['independent_majority_accuracy']:.0%} if errors were independent; "
+                  f"all wrong on {len(independence['unanimous_wrong'])} cases")
+        if independence["small_sample"] and comparison["common_cases"]:
+            print("    fewer than 30 common cases: treat these figures as unstable")
     return 0
 
 

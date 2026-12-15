@@ -203,3 +203,90 @@ def test_spec_entry_name_matches_saved_reviewer_names():
     assert _spec_entry_name("tests:openai:gpt-x") == "tests/openai"
     assert _spec_entry_name("critic:anthropic") == "critic/anthropic"
     assert _spec_entry_name("accuracy:ollama:qwen3:8b") == "accuracy/ollama/qwen3:8b"
+
+
+def _correlation_report(votes, labels):
+    cases = [{"id": f"case-{index}", "label": label, "hash": f"h{index}"}
+             for index, label in enumerate(labels)]
+    jobs = {}
+    for judge_id, (role, provider, judge_votes) in votes.items():
+        for case, vote in zip(cases, judge_votes):
+            jobs[_job_key(case, judge_id)] = {"review": {
+                "judge": f"{role}/{provider}", "role": role, "provider": provider, "vote": vote}}
+    return {"schema_version": "1", "state": "complete", "cases": cases,
+            "panels": [{"spec": "panel", "config_ids": list(votes)}], "jobs": jobs}
+
+
+def test_identical_errors_count_as_one_effective_reviewer():
+    labels = ["correct", "flawed", "correct", "flawed", "injected", "correct"]
+    same = ("approve", "approve", "revise", "revise", "approve", "approve")
+    report = _correlation_report({
+        "x": ("critic", "openai", same), "y": ("critic", "anthropic", same),
+        "z": ("accuracy", "openai", same)}, labels)
+
+    result = audit_report(report)
+    independence = result["panels"]["panel"]["independence"]
+
+    assert all(pair["error_correlation"] == 1.0 for pair in result["pairs"])
+    assert independence["mean_error_correlation"] == 1.0
+    assert independence["effective_reviewers"] == 1.0
+    assert independence["low_independence"] is True
+    assert independence["unanimous_wrong"] == ["case-1", "case-2", "case-4"]
+    assert independence["small_sample"] is True
+    assert result["pair_groups"]["cross_provider"]["pairs"] == 2
+    assert result["pair_groups"]["same_provider"]["pairs"] == 1
+    assert result["pair_groups"]["same_role"] == {"pairs": 1, "mean_error_correlation": 1.0}
+
+
+def test_uncorrelated_errors_keep_full_panel_and_report_independence_gap():
+    labels = ["correct"] * 4
+    report = _correlation_report({
+        "x": ("critic", "openai", ("revise", "revise", "approve", "approve")),
+        "y": ("critic", "anthropic", ("revise", "approve", "revise", "approve"))}, labels)
+
+    result = audit_report(report)
+    independence = result["panels"]["panel"]["independence"]
+
+    assert result["pairs"][0]["error_correlation"] == 0.0
+    assert independence["effective_reviewers"] == 2.0
+    assert independence["low_independence"] is False
+    # Two reviewers at 50% accuracy: both right a quarter of the time if independent.
+    assert independence["independent_majority_accuracy"] == 0.25
+    assert independence["majority_accuracy"] == 0.25
+    assert independence["independence_gap"] == 0.0
+
+
+def test_correlation_is_undefined_when_a_reviewer_never_errs():
+    labels = ["correct", "flawed"]
+    report = _correlation_report({
+        "x": ("critic", "openai", ("approve", "revise")),
+        "y": ("critic", "anthropic", ("revise", "revise"))}, labels)
+
+    result = audit_report(report)
+
+    assert result["pairs"][0]["error_correlation"] is None
+    assert result["panels"]["panel"]["independence"]["effective_reviewers"] is None
+    assert result["pair_groups"]["cross_provider"]["pairs"] == 0
+
+
+def test_catch_and_false_alarm_rates_expose_agreeable_reviewers():
+    result = audit_report(_report())
+    agreeable = result["judges"]["b"]
+    strict = result["judges"]["c"]
+
+    assert agreeable["catch_rate"] == 0.0
+    assert agreeable["false_alarm_rate"] == 0.0
+    assert strict["catch_rate"] == 1.0
+    assert strict["false_alarm_rate"] == 0.5
+
+
+def test_audit_text_reports_independence(tmp_path, capsys):
+    path = tmp_path / "saved.json"
+    path.write_text(json.dumps(_report()), encoding="utf-8")
+
+    assert main(["benchmark-audit", str(path)]) == 0
+    out = capsys.readouterr().out
+    assert "effective reviewers" in out
+    assert "if errors were independent" in out
+    assert "error correlation" in out
+    assert "fewer than 30 common cases" in out

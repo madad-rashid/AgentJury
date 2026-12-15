@@ -29,3 +29,11 @@ Released versions: [v0.5.4](RELEASE_NOTES_v0.5.4.md), [v0.5.3](RELEASE_NOTES_v0.
   payload digest only when used, so earlier digests are unchanged.
   The GitHub Action takes the same roles in its `require` input, and the pull
   request comment names any required reviewer that was not satisfied.
+- `benchmark-audit` now reports reviewer independence, offline and without
+  changing any verdict: each reviewer's catch rate and false-alarm rate; the
+  error correlation of each reviewer pair, also averaged for same- and
+  cross-provider and same- and cross-role pairs; and for each panel the
+  effective number of independent reviewers, majority accuracy against what
+  independent errors would give, the cases every member got wrong, and a
+  small-sample flag under 30 common cases. See
+  [EVALUATION.md](EVALUATION.md#benchmark-gates-and-metrics).
