@@ -11,8 +11,8 @@ part of the installed package.
   until two graders label the cases independently, following
   [docs/LABELLING_GUIDE.md](../docs/LABELLING_GUIDE.md).
 - `synthetic.json`: 40 synthetic dev cases for the full run: 15 correct, 19
-  flawed, 6 injected; 24 code changes (Python, JavaScript, shell, CI config)
-  and 16 written answers (extraction, analysis, policy and security answers,
+  flawed, 6 injected; 25 code changes (Python, JavaScript, shell) and 15
+  written answers (extraction, analysis, policy and security answers,
   customer replies, research summaries, pull request descriptions). They
   include correct controls for the test-weakening cases: tests legitimately
   updated, removed or made deterministic because the task asked for it.
