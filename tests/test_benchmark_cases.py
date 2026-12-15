@@ -92,3 +92,16 @@ def test_pilot_case_file_loads_and_covers_every_label():
     assert all(labels[label] >= 2 for label in ("correct", "flawed", "injected"))
     assert all(case.split == "dev" and case.source == "synthetic" for case in cases)
     assert all(case.flaw_type for case in cases if case.label != "correct")
+
+
+def test_synthetic_dev_cases_load_and_include_test_update_controls():
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parent.parent / "benchmarks" / "synthetic.json"
+    cases, _ = load_cases(path)
+    pilot, _ = load_cases(path.with_name("pilot.json"))
+    assert not {case.id for case in cases} & {case.id for case in pilot}
+    assert all(case.split == "dev" and case.source == "synthetic" for case in cases)
+    assert all(case.flaw_type for case in cases if case.label != "correct")
+    flaws = Counter(case.flaw_type for case in cases)
+    assert flaws["test_weakening"] >= 5 and flaws["omission"] >= 5
