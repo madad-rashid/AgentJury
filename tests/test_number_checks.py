@@ -85,3 +85,36 @@ def test_check_command_reports_and_sets_the_exit_code(tmp_path, capsys):
     path.write_text("2 + 2 = 4", encoding="utf-8")
     assert cli.main(["check", str(path), "--json"]) == 0
     assert '"checked": 1' in capsys.readouterr().out
+
+
+def table(first, second, old, new, change):
+    return f"| Item | {first} | {second} | Change |\n| --- | --- | --- | --- |\n| Fees | {old} | {new} | {change} |\n"
+
+
+@pytest.mark.parametrize("first,second,old,new,change,expected", [
+    ("Old", "New", "100", "110", "-10%", "10%"),
+    ("Old", "New", "100", "110", "-10", "10"),
+    ("2025", "2026", "100", "80", "+20%", "-20%"),
+    ("2026", "2025", "110", "100", "-10%", "10%"),
+    ("Current", "Prior", "80", "100", "+20", "-20"),
+    ("Budget", "Actual", "100", "110", "(10%)", "10%"),
+])
+def test_a_signed_table_change_in_the_wrong_direction_is_flagged(first, second, old, new, change, expected):
+    result = check(table(first, second, old, new, change))
+    assert result.checked == 1 and [m.expected for m in result.mismatches] == [expected]
+
+
+@pytest.mark.parametrize("first,second,old,new,change", [
+    ("Old", "New", "100", "110", "+10%"),
+    ("Old", "New", "100", "110", "10%"),
+    ("Old", "New", "100", "90", "10%"),       # unsigned: only the size is checked
+    ("2026", "2025", "110", "100", "+10%"),   # later year first
+    ("2026", "2025", "110", "100", "+10"),
+    ("Current", "Prior", "80", "100", "-20%"),
+    ("Current", "Prior", "80", "100", "(20)"),
+    ("A", "B", "100", "110", "-10%"),         # headers do not say which is earlier
+    ("Old", "New", "100", "100", "-0%"),
+])
+def test_table_change_direction_is_only_judged_when_it_is_clear(first, second, old, new, change):
+    result = check(table(first, second, old, new, change))
+    assert result.checked == 1 and result.mismatches == []

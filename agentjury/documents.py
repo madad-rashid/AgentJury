@@ -57,6 +57,9 @@ def _part(archive: zipfile.ZipFile, name: str) -> ElementTree.Element | None:
     if info.file_size > MAX_PART_BYTES:
         raise DocumentError("The Word file is too large to read safely.")
     data = archive.read(info)
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff") or b"\x00" in data:
+        # Word writes UTF-8. In UTF-16 or UTF-32 the search below would not see a declaration.
+        raise DocumentError("The Word file uses a text encoding that Word does not write; it was not read.")
     if b"<!DOCTYPE" in data or b"<!ENTITY" in data:
         raise DocumentError("The Word file contains XML declarations that Word does not write; it was not read.")
     return ElementTree.fromstring(data)

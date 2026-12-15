@@ -170,6 +170,28 @@ _BLANK = {"", "-", "–", "—", "−", "n/a"}
 _NOT_ADDITIVE = re.compile(r"%|\bper\b|/|average|\bavg\b|rate|price|share|median|mean|ratio|margin|year|date", re.I)
 
 
+_EARLIER = re.compile(r"\b(?:old|prior|previous|before|opening|baseline|budget)\b", re.I)
+_LATER = re.compile(r"\b(?:new|current|after|closing|actual|revised|proposed)\b", re.I)
+
+
+def _direction(first: str, second: str) -> int:
+    """1 when the first column is the earlier figure, -1 when it is the later one, 0 when unclear."""
+    years = [re.fullmatch(r"\D*((?:19|20)\d\d)\D*", name) for name in (first, second)]
+    if all(years):
+        a, b = (int(year[1]) for year in years)
+        return (a < b) - (a > b)
+    if _EARLIER.search(first) and _LATER.search(second) and not (_LATER.search(first) or _EARLIER.search(second)):
+        return 1
+    if _LATER.search(first) and _EARLIER.search(second) and not (_EARLIER.search(first) or _LATER.search(second)):
+        return -1
+    return 0
+
+
+def _signed(cell: str) -> bool:
+    text = cell.strip()
+    return bool(text) and (text[0] in "+-−" or bool(re.fullmatch(r"\(.*\)", text)))
+
+
 def _table_changes(header: list[str], number: int, cells: list[str], line: str, columns: list[int],
                    result: Result) -> None:
     for column in columns:
@@ -189,6 +211,14 @@ def _table_changes(header: list[str], number: int, cells: list[str], line: str, 
             expected = new.value - old.value
             slack = change.half_unit + sum((n.half_unit for n in (old, new) if n.rounded), Decimal(0))
             ok = abs(abs(expected) - abs(change.value)) <= slack
+        # The size is checked whichever column comes first. The direction is checked only when
+        # the change is written with a sign and the headers say which column is the earlier one.
+        direction = _direction(header[column - 2], header[column - 1]) if column < len(header) else 0
+        if direction < 0:  # the first column is the later figure
+            expected = (old.value - new.value) / abs(new.value) if change.percent else -expected
+        if (ok and direction and _signed(cells[column]) and expected and change.value
+                and (expected > 0) != (change.value > 0)):
+            ok = False
         if not ok:
             result.mismatches.append(Mismatch(number, "table change", line.strip(), cells[column],
                                               _show(expected, change)))

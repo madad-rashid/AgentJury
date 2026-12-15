@@ -108,3 +108,13 @@ def test_cli_reads_word_and_says_what_is_missing(tmp_path, capsys):
     assert "works out to 4" in captured.out and "a.docx: read as text from Word" in captured.err
     with pytest.raises(SystemExit, match="Cannot read"):
         cli.main(["check", str(tmp_path / "missing.md")])
+
+
+@pytest.mark.parametrize("encoding", ["utf-16", "utf-16-le", "utf-16-be", "utf-32"])
+def test_word_file_in_an_encoding_that_hides_declarations_is_refused(tmp_path, encoding):
+    path = tmp_path / "a.docx"
+    xml = '<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE x [<!ENTITY a "b">]><x>&a;</x>'
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("word/document.xml", xml.encode(encoding))
+    with pytest.raises(DocumentError, match="encoding"):
+        load(path)
