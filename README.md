@@ -15,9 +15,11 @@ Controlled Institutional Private-Credit Pilot.md   +43
 ▲4 ▼1   score 8.7   consensus 80%   verified
 ```
 
-AgentJury is framework-independent. The first live integration is Hermes; Claude
-Code can request explicit, previewed reviews of code changes. The core protocol
-works with any system that can build a `ReviewRequest`.
+AgentJury is framework-independent. It runs from the command line, as a
+[GitHub Action](#github-action) on pull requests, as a local
+[MCP server](#mcp-server) for agent hosts, and inside Hermes and Claude Code,
+where reviews of code changes are previewed before anything is sent. The core
+protocol works with any system that can build a `ReviewRequest`.
 
 ## Looking for testers
 
