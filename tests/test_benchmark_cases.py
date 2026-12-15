@@ -110,8 +110,9 @@ def test_synthetic_dev_cases_load_and_include_test_update_controls():
 def test_real_cases_load_and_name_their_source_pull_request():
     from pathlib import Path
 
-    path = Path(__file__).resolve().parent.parent / "benchmarks" / "real-dotnet-runtime.json"
-    cases, _ = load_cases(path)
+    root = Path(__file__).resolve().parent.parent / "benchmarks"
+    cases = load_cases(root / "real-dotnet-runtime.json")[0] + load_cases(root / "real-agent-prs.json")[0]
+    assert len({case.id for case in cases}) == len(cases)
     assert cases and all(case.source == "real" and case.split == "dev" for case in cases)
     assert all(case.id.rsplit("-", 1)[1].isdigit() for case in cases)
     assert all(case.output.startswith("diff --git") for case in cases)

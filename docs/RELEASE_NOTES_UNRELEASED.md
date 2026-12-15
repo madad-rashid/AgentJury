@@ -14,3 +14,6 @@ Released versions: [v0.5.5](RELEASE_NOTES_v0.5.5.md), [v0.5.4](RELEASE_NOTES_v0.
   benchmark, across code changes and written answers and every flaw type.
 - `benchmarks/real-dotnet-runtime.json`: 12 real dev cases from pull requests
   that GitHub Copilot's coding agent opened in dotnet/runtime.
+- `benchmarks/real-agent-prs.json`: 23 real dev cases from Copilot coding
+  agent pull requests in vscode, aspnetcore, playwright and
+  azure-sdk-for-python.
