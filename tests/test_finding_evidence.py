@@ -231,3 +231,9 @@ def test_marker_stripping_applies_only_to_diffs():
     request = ReviewRequest(task="Summarise.", output="Total:\n+ 5 items\nDone.")
     with pytest.raises(ValueError, match="evidence"):
         validate_evidence(Vote.REVISE, [rule_evidence("Total: 5 items")], request)
+
+
+def test_quote_without_markers_keeps_its_own_leading_dashes():
+    output = "--- a/notes.md\n+++ b/notes.md\n@@ -0,0 +1,2 @@\n+- first\n+- second\n"
+    request = ReviewRequest(task="Add notes.", output=output)
+    validate_evidence(Vote.REVISE, [rule_evidence("- first\n- second")], request)

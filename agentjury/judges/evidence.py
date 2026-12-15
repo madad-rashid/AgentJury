@@ -47,7 +47,11 @@ def _found(quote: str, source: str) -> bool:
         return True
     if not _is_diff(source):
         return False
-    return _normalize(_strip_diff_markers(quote)) in _normalize(_strip_diff_markers(source))
+    stripped_source = _normalize(_strip_diff_markers(source))
+    # The quote may already omit the markers (its own leading "-" or "+" is then
+    # content, such as a Markdown bullet) or still carry them.
+    return (_normalize(quote) in stripped_source
+            or _normalize(_strip_diff_markers(quote)) in stripped_source)
 
 
 def _valid_quote(quote: str, source: str) -> bool:
