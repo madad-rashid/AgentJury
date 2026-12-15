@@ -10,6 +10,10 @@ Released versions: [v0.5.5](RELEASE_NOTES_v0.5.5.md), [v0.5.4](RELEASE_NOTES_v0.
 
 ## Changes since 0.5.5
 
+- Evidence checks now accept an excerpt that spans several lines of a unified
+  diff without the leading `+`, `-` or space on each line. The wording must
+  still match exactly. The reviewer prompt and the built-in code roles say so,
+  which changes their prompt hashes, so reviewer track records start again.
 - New `agentjury retry RUN TASK OUTPUT`: asks only the reviewers that could not
   be reached in an earlier run, then counts the votes again under the same
   rules. Reviewers whose reply was rejected are never asked again. The panel and

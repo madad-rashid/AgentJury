@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import unicodedata
 
 from ..protocol import FindingEvidence, ReviewRequest, Vote
@@ -23,9 +24,67 @@ def _normalize(value: str) -> str:
     return " ".join(unicodedata.normalize("NFKC", value).translate(TYPOGRAPHY).split())
 
 
+_HUNK = re.compile(r"^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@")
+
+
+def _strip_diff_markers(value: str) -> str:
+    """Drop the one-character +/-/space prefix from unified-diff body lines.
+
+    A reviewer quoting a passage that spans several diff lines naturally leaves
+    out the line markers. The quote must still appear literally once they are
+    removed, so this forgives only the diff layout, never the wording. Body
+    lines are found from the hunk headers' line counts, so a body line such as
+    "+++ counter;" is stripped while a file header "+++ b/x.py" is kept.
+    """
+    lines = []
+    old_left = new_left = 0
+    for line in value.splitlines():
+        if old_left > 0 or new_left > 0:
+            marker = line[:1]
+            if marker in ("+", "-", " ", ""):
+                if marker != "+":
+                    old_left -= 1
+                if marker != "-":
+                    new_left -= 1
+                lines.append(line[1:])
+                continue
+            if marker == "\\":  # "\ No newline at end of file"
+                lines.append(line)
+                continue
+            old_left = new_left = 0
+        hunk = _HUNK.match(line)
+        if hunk:
+            old_left = int(hunk.group(1) or 1)
+            new_left = int(hunk.group(2) or 1)
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def _strip_quote_markers(value: str) -> str:
+    """A quote has no file headers: drop one leading marker from every line."""
+    return "\n".join(line[1:] if line[:1] in ("+", "-", " ") else line
+                     for line in value.splitlines())
+
+
+def _is_diff(value: str) -> bool:
+    return any(_HUNK.match(line) for line in value.splitlines())
+
+
+def _found(quote: str, source: str) -> bool:
+    if _normalize(quote) in _normalize(source):
+        return True
+    if not _is_diff(source):
+        return False
+    stripped_source = _normalize(_strip_diff_markers(source))
+    # The quote may already omit the markers (its own leading "-" or "+" is then
+    # content, such as a Markdown bullet) or still carry them.
+    return (_normalize(quote) in stripped_source
+            or _normalize(_strip_quote_markers(quote)) in stripped_source)
+
+
 def _valid_quote(quote: str, source: str) -> bool:
     normalized = _normalize(quote)
-    return bool(normalized) and len(normalized) <= MAX_QUOTE and normalized in _normalize(source)
+    return bool(normalized) and len(normalized) <= MAX_QUOTE and _found(quote, source)
 
 
 class EvidenceFailure(ValueError):
@@ -42,7 +101,7 @@ def _quote_problem(quote: str, source: str) -> str | None:
         return "empty"
     if len(normalized) > MAX_QUOTE:
         return f"too long ({len(normalized)} chars, limit {MAX_QUOTE})"
-    if normalized not in _normalize(source):
+    if not _found(quote, source):
         return f"not found in its source ({len(normalized)} chars)"
     return None
 
