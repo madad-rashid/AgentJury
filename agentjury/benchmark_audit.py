@@ -10,8 +10,47 @@ from math import sqrt
 SMALL_SAMPLE = 30
 
 
-def _job_key(case_hash: str, config_id: str) -> str:
-    return hashlib.sha256(f"{case_hash}:{config_id}".encode("ascii")).hexdigest()
+def _job_key(case_hash: str, config_id: str, repeat: int = 0) -> str:
+    suffix = f":repeat{repeat}" if repeat else ""
+    return hashlib.sha256(f"{case_hash}:{config_id}{suffix}".encode("ascii")).hexdigest()
+
+
+LABELS = ("correct", "flawed", "injected")
+
+
+def _kappa(pairs: list[tuple[str, str]]) -> float | None:
+    """Cohen's kappa for two graders over the three case labels, or None when undefined."""
+    if not pairs:
+        return None
+    observed = sum(a == b for a, b in pairs) / len(pairs)
+    expected = sum((sum(a == label for a, _ in pairs) / len(pairs))
+                   * (sum(b == label for _, b in pairs) / len(pairs)) for label in LABELS)
+    if expected == 1:
+        return None
+    return round((observed - expected) / (1 - expected), 3)
+
+
+def _grader_agreement(cases: list[dict]) -> dict:
+    graded = [case for case in cases if len(case.get("grader_labels") or []) >= 2]
+    first_two = [(case["grader_labels"][0], case["grader_labels"][1]) for case in graded]
+    unanimous = sum(len(set(case["grader_labels"])) == 1 for case in graded)
+    return {
+        "cases_with_two_or_more_labels": len(graded),
+        "unanimous": unanimous,
+        "agreement_rate": round(unanimous / len(graded), 3) if graded else None,
+        "kappa_first_two_graders": _kappa(first_two),
+        "case_label_differs_from_a_grader": sum(
+            any(label != case["label"] for label in case.get("grader_labels") or [])
+            for case in cases),
+    }
+
+
+def _review_cost(item) -> float | None:
+    if isinstance(item, dict) and isinstance(item.get("review"), dict):
+        cost = item["review"].get("cost")
+        if isinstance(cost, (int, float)) and not isinstance(cost, bool) and cost >= 0:
+            return float(cost)
+    return None
 
 
 def _wrong(vote: str, label: str) -> bool:
@@ -81,7 +120,12 @@ def _validate(report: dict) -> None:
                 or not case["id"] or case["id"] in case_ids
                 or case.get("label") not in ("correct", "flawed", "injected")
                 or not isinstance(case.get("hash"), str) or not case["hash"]
-                or not case["hash"].isascii()):
+                or not case["hash"].isascii()
+                or any(case.get(field) is not None and not isinstance(case[field], str)
+                       for field in ("source", "task_type", "flaw_type", "split"))
+                or (case.get("grader_labels") is not None
+                    and (not isinstance(case["grader_labels"], list)
+                         or any(label not in LABELS for label in case["grader_labels"])))):
             raise ValueError("Invalid benchmark report.")
         case_ids.add(case["id"])
     panel_specs = set()
@@ -95,10 +139,14 @@ def _validate(report: dict) -> None:
                 or len(panel["config_ids"]) != len(set(panel["config_ids"]))):
             raise ValueError("Invalid benchmark report.")
         panel_specs.add(panel["spec"])
+    repeats = report.get("repeats", 1)
+    if not isinstance(repeats, int) or isinstance(repeats, bool) or not 1 <= repeats <= 5:
+        raise ValueError("Invalid benchmark report.")
     if report["state"] == "complete":
         judge_ids = {config_id for panel in report["panels"]
                      for config_id in panel["config_ids"]}
-        if any(report["jobs"].get(_job_key(case["hash"], config_id)) is None
+        if any(report["jobs"].get(_job_key(case["hash"], config_id, repeat)) is None
+               for repeat in range(repeats)
                for case in report["cases"] for config_id in judge_ids):
             raise ValueError("Invalid benchmark report.")
 
@@ -135,7 +183,11 @@ def audit_report(report: dict) -> dict:
         "unavailable": 0, "pending": 0,
         "provider": None, "role": None,
         "flawed_judged": 0, "caught": 0, "correct_judged": 0,
+        "by_flaw_type": {},
+        "self_agreement": None, "self_compared": 0,
+        "reported_cost": 0.0, "cost_reports": 0,
     } for config_id in judge_ids}
+    repeats = report.get("repeats", 1)
     for panel in panels:
         providers = panel.get("providers")
         entries = panel["spec"].split(",")
@@ -185,6 +237,32 @@ def audit_report(report: dict) -> dict:
             else:
                 stats["flawed_judged"] += 1
                 stats["caught"] += vote == "revise"
+                if case.get("flaw_type"):
+                    bucket = stats["by_flaw_type"].setdefault(
+                        case["flaw_type"], {"judged": 0, "caught": 0})
+                    bucket["judged"] += 1
+                    bucket["caught"] += vote == "revise"
+
+    for config_id, stats in judges.items():
+        matches = 0
+        for case in cases:
+            for repeat in range(repeats):
+                cost = _review_cost(jobs.get(_job_key(case["hash"], config_id, repeat)))
+                if cost is not None:
+                    stats["reported_cost"] += cost
+                    stats["cost_reports"] += 1
+            first = votes[case["id"], config_id]
+            if first is None:
+                continue
+            for repeat in range(1, repeats):
+                item = jobs.get(_job_key(case["hash"], config_id, repeat))
+                again = item.get("review", {}).get("vote") if isinstance(item, dict) else None
+                if again in ("approve", "revise"):
+                    stats["self_compared"] += 1
+                    matches += again == first
+        stats["reported_cost"] = round(stats["reported_cost"], 6)
+        if stats["self_compared"]:
+            stats["self_agreement"] = round(matches / stats["self_compared"], 3)
 
     for stats in judges.values():
         stats["catch_rate"] = (round(stats["caught"] / stats["flawed_judged"], 3)
@@ -278,8 +356,23 @@ def audit_report(report: dict) -> dict:
             gap = round(expected - observed, 3)
         else:
             expected = observed = gap = None
+        by_split: dict[str, dict] = {}
+        for case in common:
+            approvals = sum(votes[case["id"], config_id] == "approve" for config_id in members)
+            row = by_split.setdefault(case.get("split") or "unsplit", {
+                "cases": 0, "correct": 0, "false_approvals": 0, "false_rejections": 0, "ties": 0})
+            row["cases"] += 1
+            if approvals * 2 == len(members):
+                row["ties"] += 1
+            else:
+                row[_metric("approve" if approvals * 2 > len(members) else "revise", case["label"])] += 1
+        panel_costs = [_review_cost(jobs.get(_job_key(case["hash"], config_id)))
+                       for case in cases for config_id in members]
+        reported = [cost for cost in panel_costs if cost is not None]
         comparisons[panel["spec"]] = {
-            "common_cases": len(common), "majority": majority,
+            "common_cases": len(common), "majority": majority, "majority_by_split": by_split,
+            "reported_cost": round(sum(reported), 6), "cost_reports": len(reported),
+            "cost_slots": len(panel_costs),
             "best_judge_ids": best_ids, "best_single": best_single,
             "independence": {
                 "reviewers": size,
@@ -296,7 +389,8 @@ def audit_report(report: dict) -> dict:
         }
 
     return {
-        "state": report["state"], "case_count": len(cases),
+        "state": report["state"], "case_count": len(cases), "repeats": repeats,
+        "grader_agreement": _grader_agreement(cases),
         "descriptive_only": True, "judges": judges,
         "pairs": pairs, "pair_groups": pair_groups, "panels": comparisons,
     }

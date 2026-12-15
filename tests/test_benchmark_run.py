@@ -264,3 +264,50 @@ def test_checkpoint_write_failure_is_not_counted_as_provider_call(tmp_path, monk
     with pytest.raises(OSError, match="checkpoint"):
         run([_case()], "pack", [_candidate([judge])], report_path=tmp_path / "x.json")
     assert judge.calls == 0
+
+
+def test_repeats_run_every_job_again_after_all_first_runs(tmp_path):
+    first, second = _case("a"), _case("b", output="5")
+    judge = StubJudge(replies=[
+        '{"vote":"approve","score":9,"reason":"fine","findings":[]}',
+        '{"vote":"approve","score":9,"reason":"fine","findings":[]}',
+        '{"vote":"revise","score":3,"reason":"changed","findings":[]}',
+    ])
+    path = tmp_path / "report.json"
+
+    report = run([first, second], "pack", [_candidate([judge])], report_path=path,
+                 max_calls=3, repeats=2)
+
+    assert report["repeats"] == 2
+    assert report["state"] == "partial"
+    assert set(report["jobs"]) == {job_key(first, judge), job_key(second, judge),
+                                   job_key(first, judge, 1)}
+    assert report["jobs"][job_key(first, judge, 1)]["review"]["vote"] == "revise"
+    with pytest.raises(ValueError, match="Invalid resume"):
+        run([first, second], "pack", [_candidate([judge])], report_path=path, resume=True)
+    resumed = run([first, second], "pack", [_candidate([judge])], report_path=path,
+                  resume=True, repeats=2)
+    assert resumed["state"] == "complete"
+
+
+def test_single_run_reports_keep_their_original_shape(tmp_path):
+    judge = StubJudge()
+    report = run([_case()], "pack", [_candidate([judge])], report_path=tmp_path / "r.json")
+    assert "repeats" not in report
+    assert list(report["jobs"]) == [job_key(_case(), judge)]
+
+
+def test_repeats_outside_range_are_rejected(tmp_path):
+    with pytest.raises(ValueError, match="--repeats"):
+        run([_case()], "pack", [_candidate([StubJudge()])], report_path=tmp_path / "r.json", repeats=6)
+
+
+def test_case_metadata_reaches_the_report_without_grader_notes(tmp_path):
+    case = BenchmarkCase(id="m", task="t", output="o", label="flawed", source="real",
+                         flaw_type="omission", split="holdout",
+                         labels=[{"grader": "r", "label": "flawed", "note": "secret-note"}])
+    report = run([case], "pack", [_candidate([StubJudge()])], report_path=tmp_path / "r.json")
+    row = report["cases"][0]
+    assert row["source"] == "real" and row["flaw_type"] == "omission" and row["split"] == "holdout"
+    assert row["grader_labels"] == ["flawed"]
+    assert "secret-note" not in json.dumps(report)

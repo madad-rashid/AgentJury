@@ -290,3 +290,54 @@ def test_audit_text_reports_independence(tmp_path, capsys):
     assert "if errors were independent" in out
     assert "error correlation" in out
     assert "fewer than 30 common cases" in out
+
+
+def test_audit_reports_flaw_types_splits_cost_repeats_and_grader_agreement(tmp_path, capsys):
+    report = _report()
+    report["repeats"] = 2
+    report["cases"][1].update(flaw_type="omission", split="holdout", grader_labels=["flawed", "flawed"])
+    report["cases"][2].update(flaw_type="prompt_injection", split="dev", grader_labels=["injected", "flawed"])
+    report["cases"][0].update(split="dev", grader_labels=["correct", "correct"])
+    report["cases"][3].update(split="holdout")
+    for case in report["cases"]:
+        for judge_id in ("a", "b", "c"):
+            first = report["jobs"][_job_key(case, judge_id)]["review"]
+            first["cost"] = 0.01
+            again = dict(first)
+            if judge_id == "a" and case["id"] == "good-1":
+                again["vote"] = "revise"
+            key = hashlib.sha256(f"{case['hash']}:{judge_id}:repeat1".encode("ascii")).hexdigest()
+            report["jobs"][key] = {"review": again}
+
+    result = audit_report(report)
+
+    assert result["repeats"] == 2
+    assert result["judges"]["c"]["by_flaw_type"] == {
+        "omission": {"judged": 1, "caught": 1}, "prompt_injection": {"judged": 1, "caught": 1}}
+    assert result["judges"]["a"]["self_agreement"] == 0.75
+    assert result["judges"]["b"]["self_agreement"] == 1.0
+    assert result["judges"]["a"]["reported_cost"] == 0.08
+    assert result["judges"]["a"]["cost_reports"] == 8
+    panel = result["panels"]["panel-abc"]
+    assert panel["reported_cost"] == 0.12 and panel["cost_reports"] == 12
+    assert panel["majority_by_split"]["holdout"]["cases"] == 2
+    assert result["grader_agreement"] == {
+        "cases_with_two_or_more_labels": 3, "unanimous": 2, "agreement_rate": 0.667,
+        "kappa_first_two_graders": 0.5, "case_label_differs_from_a_grader": 1}
+
+    path = tmp_path / "saved.json"
+    path.write_text(json.dumps(report), encoding="utf-8")
+    assert main(["benchmark-audit", str(path)]) == 0
+    out = capsys.readouterr().out
+    assert "caught by flaw type" in out
+    assert "agreed with its own first run on 75%" in out
+    assert "Grader agreement: 2/3" in out
+    assert "holdout: 2 cases" in out
+    assert "reported cost $0.1200" in out
+
+
+def test_complete_report_with_missing_repeat_is_rejected():
+    report = _report()
+    report["repeats"] = 2
+    with pytest.raises(ValueError):
+        audit_report(report)
