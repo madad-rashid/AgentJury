@@ -54,7 +54,7 @@ for a fixed version.
 | `require` | none | Roles that must be satisfied for a verified result, one per line. |
 | `fail-on` | `blocked` | `never`, `blocked`, `needs_revision`, or `no_verdict`. |
 | `comment` | `true` | Post or update one comment with the verdict. |
-| `version` | `agentjury[all]>=0.5.4,<0.6` | pip requirement to install. |
+| `version` | `agentjury[all]>=0.5.5,<0.6` | pip requirement to install. |
 | `github-token` | the workflow token | Used only to post the comment. |
 
 Outputs: `status` (`verified`, `needs_revision`, `blocked`,

@@ -35,13 +35,13 @@ Open an issue at <https://github.com/madad-rashid/AgentJury/issues>. Please do n
 
 ## Quick start
 
-Version 0.5.4 is the current release on [PyPI](https://pypi.org/project/agentjury/),
+Version 0.5.5 is the current release on [PyPI](https://pypi.org/project/agentjury/),
 with native providers, benchmarking, schema/review policy 0.7, the provider
 safeguards, previewed code-change reviews and the adjudication tooling. Install
 the public alpha:
 
 ```bash
-python -m pip install "agentjury[all]>=0.5.4,<0.6"
+python -m pip install "agentjury[all]>=0.5.5,<0.6"
 ```
 
 Native-only applications can omit `[all]`. Existing Git or editable installations
@@ -115,7 +115,7 @@ $env:OPENROUTER_API_KEY = 'your-key'
 agentjury review task.md output.md --panel 'accuracy:openrouter:openai/gpt-4o,critic:openrouter:anthropic/claude-sonnet-4'
 ```
 
-From 0.5.4, `--panel` is optional with one key. When no panel is
+From 0.5.5, `--panel` is optional with one key. When no panel is
 given, `AGENTJURY_PANEL` is unset, and `OPENROUTER_API_KEY` is set without both
 `OPENAI_API_KEY` and `ANTHROPIC_API_KEY`, AgentJury uses a two-vendor
 OpenRouter panel (`openai/gpt-6.1-sol` and `anthropic/claude-sonnet-5.5`) and

@@ -46,7 +46,7 @@ inputs:
   version:
     description: pip requirement for AgentJury.
     required: false
-    default: "agentjury[all]>=0.5.4,<0.6"
+    default: "agentjury[all]>=0.5.5,<0.6"
   github-token:
     description: Token used to post the comment. Needs pull-requests write permission.
     required: false

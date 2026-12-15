@@ -9,12 +9,12 @@ guard are the same as on the command line.
 ## Install
 
 ```bash
-uv tool install "agentjury[all,mcp]"
+uv tool install "agentjury[all,mcp]>=0.5.5,<0.6"
 # or
-pipx install "agentjury[all,mcp]"
+pipx install "agentjury[all,mcp]>=0.5.5,<0.6"
 ```
 
-The server is in versions after 0.5.4. Put provider keys in a `.env` file at
+The server is in 0.5.5 and later. Put provider keys in a `.env` file at
 the root of the project, as for the command line.
 
 ## Connect a host
