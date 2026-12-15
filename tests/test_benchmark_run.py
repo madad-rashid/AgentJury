@@ -74,7 +74,7 @@ def test_invalid_evidence_is_sanitized_and_consumes_only_initial_call(tmp_path):
     report = run([case], "pack", [_candidate([judge])], report_path=tmp_path / "report.json")
     saved = report["jobs"][job_key(case, judge)]
     assert "review" not in saved
-    assert saved["error"] == "ValueError (evidence invalid)"
+    assert saved["error"] == "ValueError (evidence invalid: major no evidence given)"
     assert report["calls_total"] == 1
     assert "secret-" not in json.dumps(report)
 
