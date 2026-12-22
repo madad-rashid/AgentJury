@@ -110,13 +110,16 @@ def _equations(line: str, number: int, result: Result) -> None:
         if any(op in "+-" for op in ops) and any(percents) and not all(percents):
             continue  # "100 + 10%" is ambiguous
         values = [n.value for n in numbers]
-        expected = _evaluate(values, ops)
-        tolerance = stated.half_unit
-        for index, item in enumerate(numbers):
-            if item.rounded:
-                nudged = list(values)
-                nudged[index] += item.half_unit
-                tolerance += abs(_evaluate(nudged, ops) - expected)
+        try:
+            expected = _evaluate(values, ops)
+            tolerance = stated.half_unit
+            for index, item in enumerate(numbers):
+                if item.rounded:
+                    nudged = list(values)
+                    nudged[index] += item.half_unit
+                    tolerance += abs(_evaluate(nudged, ops) - expected)
+        except DecimalException:
+            continue  # for example a division by zero; the rest of the line is still checked
         if match["eq"].strip() != "=":
             tolerance = max(tolerance, abs(expected) / 100)
         result.checked += 1
@@ -272,6 +275,6 @@ def check(text: str) -> Result:
                 try:
                     rule(line, number, result)
                 except DecimalException:
-                    continue  # for example a division by zero
+                    continue  # a number too large to work with
     result.mismatches.sort(key=lambda item: item.line)
     return result
