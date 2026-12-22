@@ -258,3 +258,14 @@ def test_text_with_an_at_sign_line_is_not_a_diff():
     request = ReviewRequest(task="Write a note.", output="@@ Note\nhello")
     with pytest.raises(ValueError, match="evidence"):
         validate_evidence(Vote.REVISE, [rule_evidence("+hello")], request)
+
+
+def test_hunk_header_that_counts_too_few_lines():
+    # An agent wrote 4 and 6 lines; the hunk really has 5 and 7.
+    output = ('--- a/text.py\n+++ b/text.py\n@@ -1,4 +1,6 @@\n import re\n \n \n def slugify(text):\n'
+              '-    return text\n+    text = text.lower()\n+    text = re.sub(r" +", "-", text)\n'
+              '+    return text\n--- a/other.py\n+++ b/other.py\n@@ -1 +1 @@\n-a\n+b\n')
+    request = ReviewRequest(task="Write slugify.", output=output)
+    validate_evidence(Vote.REVISE, [rule_evidence('text = re.sub(r" +", "-", text)\n    return text')], request)
+    with pytest.raises(ValueError, match="evidence"):
+        validate_evidence(Vote.REVISE, [rule_evidence("return text\n-- a/other.py")], request)

@@ -131,3 +131,9 @@ def test_table_change_direction_is_only_judged_when_it_is_clear(first, second, o
 
 def test_a_percentage_change_from_zero_is_not_checked():
     assert check(table("Old", "New", "0", "40", "+100%")).checked == 0
+
+
+def test_a_division_by_zero_does_not_hide_the_rest_of_the_line():
+    result = check("We saw 5 / 0 = 7, then 2 + 2 = 5.")
+    assert result.checked == 1
+    assert [m.expected for m in result.mismatches] == ["4"]

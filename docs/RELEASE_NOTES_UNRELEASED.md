@@ -10,6 +10,11 @@ Released versions: [v0.5.5](RELEASE_NOTES_v0.5.5.md), [v0.5.4](RELEASE_NOTES_v0.
 
 ## Changes since 0.5.5
 
+- Evidence checks accept multi-line diff excerpts even when a hunk header gives
+  too few lines, which agents often get wrong. Headers in 23 made-up benchmark
+  cases had wrong counts and are corrected; their case hashes change, so results
+  from before this change cannot be resumed.
+- `agentjury check` no longer skips the rest of a line after a division by zero.
 - Benchmark reports now say which evidence check failed, for example
   `ValueError (evidence invalid: major output excerpt not found in its source)`.
   Only fixed check names are recorded, never case or excerpt text.

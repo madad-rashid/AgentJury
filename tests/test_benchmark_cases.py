@@ -1,5 +1,6 @@
 import json
 from collections import Counter
+from pathlib import Path
 
 import pytest
 
@@ -116,3 +117,32 @@ def test_real_cases_load_and_name_their_source_pull_request():
     assert cases and all(case.source == "real" and case.split == "dev" for case in cases)
     assert all(case.id.rsplit("-", 1)[1].isdigit() for case in cases)
     assert all(case.output.startswith("diff --git") for case in cases)
+
+
+def test_public_case_diffs_have_correct_hunk_counts():
+    import re
+
+    header = re.compile(r"@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@")
+    folder = Path(__file__).parents[1] / "benchmarks"
+    checked = 0
+    for path in sorted(folder.glob("*.json")):
+        for case in json.loads(path.read_text(encoding="utf-8"))["cases"]:
+            lines = case["output"].removesuffix("\n").split("\n")
+            for start, line in enumerate(lines):
+                match = header.match(line)
+                if not match:
+                    continue
+                old, new = (int(count) if count else 1 for count in match.groups())
+                index = start + 1
+                while (old > 0 or new > 0) and index < len(lines):
+                    marker = lines[index][:1]
+                    assert marker in ("+", "-", " ", "", "\\"), (path.name, case["id"], line)
+                    old -= marker not in ("+", "\\")
+                    new -= marker not in ("-", "\\")
+                    index += 1
+                rest = lines[index:]
+                ended = not rest or not rest[0] or rest[0].startswith(("@@ ", "diff --git ", "--- ", "\\")) \
+                    or rest[0][0] not in "+- "
+                assert old == new == 0 and ended, (path.name, case["id"], line)
+                checked += 1
+    assert checked > 50

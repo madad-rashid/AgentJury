@@ -35,11 +35,18 @@ def _strip_diff_markers(value: str) -> str:
     removed, so this forgives only the diff layout, never the wording. Body
     lines are found from the hunk headers' line counts, so a body line such as
     "+++ counter;" is stripped while a file header "+++ b/x.py" is kept.
+    Agents often write counts that are too small, so marked lines after the
+    counted ones still belong to the hunk until a file header starts.
     """
     lines = []
     old_left = new_left = 0
-    for line in value.splitlines():
-        if old_left > 0 or new_left > 0:
+    in_hunk = False
+    source = value.splitlines()
+    for index, line in enumerate(source):
+        counted = old_left > 0 or new_left > 0
+        if in_hunk and not counted and line.startswith("--- "):
+            in_hunk = not (index + 1 < len(source) and source[index + 1].startswith("+++ "))
+        if in_hunk:
             marker = line[:1]
             if marker in ("+", "-", " ", ""):
                 if marker != "+":
@@ -51,9 +58,11 @@ def _strip_diff_markers(value: str) -> str:
             if marker == "\\":  # "\ No newline at end of file"
                 lines.append(line)
                 continue
+            in_hunk = False
             old_left = new_left = 0
         hunk = _HUNK.match(line)
         if hunk:
+            in_hunk = True
             old_left = int(hunk.group(1) or 1)
             new_left = int(hunk.group(2) or 1)
         lines.append(line)
